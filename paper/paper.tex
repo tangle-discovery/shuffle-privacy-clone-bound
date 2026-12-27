@@ -1,0 +1,1022 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
+\setlength{\emergencystretch}{2em}
+
+% ---- the author block: change this one macro ----
+\newcommand{\paperauthor}{}
+% -------------------------------------------------
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+\numberwithin{equation}{section}
+
+\newcommand{\eps}{\varepsilon}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Bin}{\mathrm{Bin}}
+\newcommand{\Ber}{\mathrm{Ber}}
+\newcommand{\Mult}{\mathrm{Mult}}
+\newcommand{\Var}{\mathrm{Var}}
+\newcommand{\Cov}{\mathrm{Cov}}
+\newcommand{\sd}{\mathrm{sd}}
+\newcommand{\osc}{\mathrm{osc}}
+\newcommand{\As}{\mathcal{A}_{\mathrm{s}}}
+\newcommand{\cS}{\mathcal{S}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\cY}{\mathcal{Y}}
+\newcommand{\cT}{\mathcal{T}}
+\newcommand{\cF}{\mathcal{F}}
+\newcommand{\Div}{\mathfrak{D}}
+\newcommand{\pp}[1]{\left(#1\right)_{+}}
+\newcommand{\ppn}[1]{(#1)_{+}}
+\newcommand{\Rrem}{R_{\mathrm{rem}}}
+\newcommand{\ee}{\mathrm{e}}
+\newcommand{\bone}{\mathbf{1}}
+\newcommand{\be}{\mathbf{e}}
+
+\lstset{basicstyle=\ttfamily\scriptsize,columns=fullflexible,keepspaces=true,breaklines=true,showstringspaces=false,frame=single,framesep=3pt}
+
+\title{The stronger clone bound for privacy amplification by shuffling\\ holds for every local randomizer}
+\author{\paperauthor}
+\date{15 December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Feldman, McMillan and Talwar (SODA 2023) stated that the shuffled reports of $n$ users, each produced by an arbitrary and possibly adaptively chosen $\eps_0$-differentially private local randomizer, are a post-processing of a fixed pair of count distributions in which every other user is a ``clone'' of the user of interest with probability $2/(e^{\eps_0}+1)$. Their errata of October 2023 withdrew the proof, kept the statement for a restricted class of randomizers only, and left the general statement as a conjecture. We prove the theorem as first published, for every adaptive sequence of $\eps_0$-DP local randomizers with arbitrary measurable output spaces. The proof builds no post-processing map. It bounds each hockey-stick divergence by expanding the shuffled likelihood in the density $\max\{R(x_1^0),R(x_1^1)\}/e^{\eps_0}$, which lies below the output density of every user; a one-step convexity inequality and a backward induction over the steps handle arbitrary randomizers and adaptivity, and Blackwell's theorem then supplies the map. Two further results concern one common randomizer with a countable output set. The worst hockey-stick divergence over all $\eps_0$-DP randomizers and datasets is that of a Gaussian shift of variance $J^*/n$, where $J^*=(e^{\eps_0}-1)^2\max\{e^{-\eps_0},\,2/(e^{\eps_0}+2)\}$, up to an explicit error of order $1/n$. When $\delta\sqrt n\to0$ and $\delta\ge\exp(-c_3n^{1/3})$ for a constant $c_3>0$, the smallest valid $\eps$ is $(1+o(1))\sqrt{(2J^*/n)\ln(1/(\delta\sqrt n))}$. Finally, an exact computation shows that the same paper's original bound for $k$-ary randomized response fails for $k=4$.
+\end{abstract}
+
+\section{Introduction}
+
+\subsection{Shuffling, and why its constants matter}
+
+In the shuffle model of differential privacy, each of $n$ users applies a local randomizer to their datum and the analyst receives the reports only after they have been stripped of their origin and put in uniformly random order. The architecture goes back to the Prochlo system of Bittau et al.~\cite{Bittau17}; that shuffling provably \emph{amplifies} privacy was shown by Erlingsson et al.~\cite{EFMRTT19} and Cheu et al.~\cite{CSUZZ19}. If every report is $\eps_0$-differentially private (DP) by itself, the shuffled collection is $(\eps,\delta)$-DP with $\eps=O\bigl((1-e^{-\eps_0})\sqrt{e^{\eps_0}\ln(1/\delta)/n}\bigr)$, far below $\eps_0$ when $n$ is large \cite{FMT21}.
+
+The amplification bound is what a deployment reports as its privacy guarantee. The Exposure Notification Privacy-preserving Analytics system of Apple and Google is an example: its white paper \cite{ENPA21} takes local reports with $\eps_0=8$ and tabulates the central guarantee for each deployment size from the numerical bound of \cite{FMT21}, because ``[a] series of recent results, colloquially known as amplification by shuffling [\dots] have precisely characterized how the privacy of locally-randomized metric reports is amplified by central processing that eliminates knowledge of which client sent what report'' \cite{ENPA21}. Feldman and Shenfeld \cite{FS26} describe the shuffle model as ``deployed in industry'' and note that shuffling is also the batch sampling scheme of most practical implementations of differentially private stochastic gradient descent. A general-purpose bound has to hold for \emph{every} $\eps_0$-DP randomizer, including randomizers chosen adaptively, which \cite{FMT23} call ``necessary for analyzing iterative optimization algorithms such as stochastic gradient descent''. And it is evaluated at large $\eps_0$: in the words of \cite{FMT23}, the regime $\eps_0>1$ ``is crucial for obtaining sufficiently accurate results in practice''. A constant factor in the bound is then a constant factor in the noise that must be added, or in the number of users that must be collected.
+
+\subsection{The clone reduction, the stronger clone reduction, and the errata}
+
+Two general techniques bound the amplification for an arbitrary $\eps_0$-DP randomizer $R$. Balle, Bell, Gasc\'on and Nissim \cite{BBGN19} write each output law as a mixture $R(x)=(1-\gamma)\nu_x+\gamma\,\omega$ with an input-independent ``privacy blanket'' $\omega$, and show that $\gamma\ge e^{-\eps_0}$ is always possible. Feldman, McMillan and Talwar \cite{FMT21} compare instead with the two inputs on which the neighbouring datasets differ: each other user's report is, with probability $e^{-\eps_0}$, a \emph{clone}, that is, a sample from the output law of the first user under one of the two inputs, each with probability one half. Their reduction (\cite[Theorem~3.2]{FMT21}, in the numbering used by \cite{FMT23}) bounds every divergence of the shuffled outputs on the two datasets by that of a fixed pair of count distributions with $\Bin(n-1,e^{-\eps_0})$ clones.
+
+The follow-up paper \cite{FMT23} sharpened the reduction. Its Theorem~3.1 states the same conclusion with clone probability $2/(e^{\eps_0}+1)$ in place of $e^{-\eps_0}$: only the part where the two output laws of the first user differ is cloned. For large $\eps_0$ this is nearly twice as many clones, which the authors describe as a ``roughly factor $\sqrt{2}$ improvement in the resulting bound (or allowing a factor 2 more steps of an algorithm for the same overall privacy budget)''. Table~\ref{tab:gain} shows the size of the effect.
+
+The second arXiv version of \cite{FMT23}, of 30 October 2023, opens with an errata: ``The general upper bounds stated in the original version of this paper had an error in the proof. The error occurs in the proof of Lemma~3.5 when $p<\frac{1}{e^{\eps_0}+1}$.'' Lemma~3.5 builds the post-processing map. The map has to decide whether the first user belongs to the set $K$ of users who drew the third, ``left-over'' symbol of the reference pair, and the errata explains that ``the probability that $1\in K$ actually also depends on $n_0$ and $n_1$, whose distribution depends on whether the input database was $X_0$ or $X_1$''. The errata keeps Theorem~3.1 only for randomizers in a class $\mathcal{E}_{\eps_0}$ defined by a mixture decomposition; in pointwise form the class requires $R(x)\ge (R(x_1^0)+R(x_1^1))/(e^{\eps_0}+1)$ for all inputs, whereas $\eps_0$-DP gives only $R(x)\ge\max\{R(x_1^0),R(x_1^1)\}/e^{\eps_0}$ (Remark~\ref{rem:class}). It ends: ``We conjecture that the general results stated in the original paper do hold, although this is left as an open problem in this errata.''
+
+The question stayed open. Su, Cheng and Wang \cite{SCW25} write of the flawed step that ``[t]his technical problem is fundamental and remains unsolved'', and that with the corrected decomposition ``we are unable to derive the desired conclusion---namely, a general upper bound applicable to any $\eps_0$-DP local randomizer''. Until now the best reduction proved for every randomizer was therefore the one of \cite{FMT21}; the most recent general analysis, by Feldman and Shenfeld \cite{FS26}, also uses clone probability $e^{-\eps_0}$ for a generic pure-DP algorithm. Meanwhile results that start from the withdrawn theorem are in the literature (Section~\ref{sec:related}).
+
+\subsection{Results}
+
+\paragraph{The theorem holds.} Write $\theta:=e^{\eps_0}$. Let $M_0,M_1$ be the output laws of the adaptive shuffled mechanism on two neighbouring datasets and $(P_0,P_1)$ the reference pair of \cite{FMT23} with clone probability $2/(\theta+1)$; precise definitions are in Section~\ref{sec:setting}.
+
+\begin{theorem}[Theorem~3.1 of \cite{FMT23}, as first published]\label{thm:main}
+Let $n\ge1$ and $\eps_0>0$. For every adaptive sequence of $\eps_0$-DP local randomizers with arbitrary measurable output spaces and every pair of neighbouring datasets:
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+\item $H_a(M_0\|M_1)\le H_a(P_0\|P_1)$ for every $a\ge0$, where $H_a$ is the hockey-stick divergence;
+\item there is a Markov kernel $K$ from $\{0,\dots,n\}^2$ to the output space with $KP_0=M_0$ and $KP_1=M_1$;
+\item consequently $\Div(M_0\|M_1)\le \Div(P_0\|P_1)$ and $\Div(M_1\|M_0)\le \Div(P_1\|P_0)$ for every divergence $\Div$ that satisfies the data-processing inequality.
+\end{enumerate}
+\end{theorem}
+
+Part (iii) is the statement of \cite[Theorem~3.1]{FMT23}; part (ii) is the conclusion of its Lemma~3.5 at the parameter value $p=1/(e^{\eps_0}+1)$. Nothing is assumed about the randomizers beyond $\eps_0$-DP and the measurability that the statement needs to make sense. We make no claim about Lemma~3.5 for smaller values $p^*<1/(e^{\eps_0}+1)$ of its parameter, on which the randomizer-specific bounds of \cite{FMT23} rest.
+
+Two further results of \cite{FMT23} were derived from Theorem~3.1. The errata restricts Theorem~3.2 to the class $\mathcal E_{\eps_0}$ and re-proves Corollary~4.3 with a weaker constant from the reduction of \cite{FMT21}. With Theorem~\ref{thm:main} the original derivations apply again.
+
+\begin{corollary}[Theorem~3.2 and Corollary~4.3 of \cite{FMT23}]\label{cor:fmt}
+With Theorem~\ref{thm:main} in place of the withdrawn Theorem~3.1, the proofs of Theorem~3.2 and Corollary~4.3 given in \cite{FMT23} apply to every adaptive sequence of $\eps_0$-DP local randomizers. In particular, as first published: for every $\delta\in[0,1]$ with $\eps_0\le\ln\bigl(\frac{n}{8\ln(2/\delta)}-1\bigr)$, the shuffled mechanism is $(\eps,\delta)$-DP with
+\[
+\eps\le\ln\Bigl(1+(e^{\eps_0}-1)\Bigl(\frac{4\sqrt{2\ln(4/\delta)}}{\sqrt{(e^{\eps_0}+1)\,n}}+\frac4n\Bigr)\Bigr).
+\]
+\end{corollary}
+\begin{proof}
+In \cite{FMT23} both statements are derived from bounds on the pair $(P_0,P_1)$ alone (the tail-bound lemma of their Appendix~A, and their Appendix~B) and use the randomizers only through Theorem~3.1; Corollary~4.3 in addition cites \cite{EFMRTT19} for $\eps_0\le1$. The errata says as much: ``Theorem~3.2 and Corollary~4.3 are bounds on'' the divergence of the pair. We have read these derivations and confirm the dependence; we have not re-proved them.
+\end{proof}
+
+In the language of numerical accountants, Theorem~\ref{thm:main}(i) says that $(P_0,P_1)$ is a \emph{dominating pair} for the adaptive shuffled mechanism in the sense of Zhu, Dong and Wang \cite{ZDW22}; since $P_1$ is $P_0$ with the two coordinates exchanged, one pair serves both directions.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+& local parameter $\eps_0$ & $0.5$ & $1$ & $2$ & $3$ & $4$ & $5$\\
+\midrule
+1 & pair of \cite{FMT21}, $\Bin(n-1,e^{-\eps_0})$ clones & $0.0204$ & $0.0530$ & $0.1550$ & $0.3207$ & $0.6009$ & $1.1519$\\
+2 & pair of Theorem~\ref{thm:main}, $\Bin(n-1,\frac{2}{e^{\eps_0}+1})$ clones & $0.0181$ & $0.0432$ & $0.1144$ & $0.2261$ & $0.4108$ & $0.7421$\\
+3 & row 1 divided by row 2 & $1.13$ & $1.23$ & $1.36$ & $1.42$ & $1.46$ & $1.55$\\
+\midrule
+4 & binary randomized response (a lower bound) & $0.0162$ & $0.0357$ & $0.0870$ & $0.1692$ & $0.3146$ & $0.6008$\\
+\bottomrule
+\end{tabular}
+\caption{Central $\eps$ at $\delta=10^{-6}$ for $n=10^4$ users. Rows 1 and 2: the smallest $\eps$ with $H_{e^{\eps}}\le\delta$ for the reference pair with the stated number of clones (numerical evaluation of the exact formula, bisection in $\eps$). Row 2 is now valid for every adaptive sequence of $\eps_0$-DP randomizers; before, only row 1 was. Row 4: the smallest valid $\eps$ for binary randomized response on the datasets $(0,\dots,0)$ and $(1,0,\dots,0)$, from the exact binomial formula; no bound valid for all randomizers can be smaller. Programs: Appendix~\ref{app:checks}.}\label{tab:gain}
+\end{table}
+
+
+
+\paragraph{How far is the bound from the truth?} The inequality of Theorem~\ref{thm:main} is attained at some orders $a$ (Example~\ref{ex:equality}), but the theorem need not be the best bound that holds for every randomizer. Sections~\ref{sec:U} and~\ref{sec:M} determine the best bound to first order, in a narrower setting: one randomizer $R$ with a countable output set, used by all $n\ge2$ users, no adaptivity. Let
+\[
+J^*(\theta):=(\theta-1)^2\max\Bigl\{\frac1\theta,\ \frac2{\theta+2}\Bigr\},\qquad
+g(u,s):=\E\,\ppn{sG-u}=s\,\varphi(u/s)-u\,\Phi(-u/s),
+\]
+where $G$ is a standard normal variable with density $\varphi$ and distribution function $\Phi$; $g(a-1,s)$ is the hockey-stick profile of a Gaussian shift of size $s$, to first order in $s$.
+
+\begin{theorem}[first-order bound; Theorem~\ref{thm:U} below]\label{thm:U-intro}
+For every $\eps_0$-DP randomizer with a countable output set, every $n\ge2$, every pair of neighbouring datasets and every $a\ge1$, the histogram laws $Q_0,Q_1$ of the shuffled reports satisfy
+\[
+H_a(Q_0\|Q_1)\le g\bigl(a-1,\sqrt{J^*(\theta)/n}\bigr)+\frac{c_{\mathrm U}(\theta)}{n},\qquad c_{\mathrm U}(\theta):=2(\theta-1)\sqrt{\theta J^*(\theta)}+2\theta(\theta-1),
+\]
+and for binary randomized response \textup{(}$\eps_0\le\ln2$\textup{)} and ternary randomized response \textup{(}$\eps_0\ge\ln2$\textup{)}, on suitable datasets, $H_a(Q_0\|Q_1)\ge g\bigl(a-1,\sqrt{J^*(\theta)/(n-1+\theta)}\bigr)-c_{\mathrm U}(\theta)/n$.
+\end{theorem}
+
+So the worst case over all randomizers and datasets is a Gaussian profile with variance $J^*/n$, and the extremal mechanism changes at $\eps_0=\ln 2$. The reference pair of Theorem~\ref{thm:main} has first-order variance $2(\theta-1)^2/((\theta+1)n)$, larger than $J^*/n$ by a factor that never exceeds $4/3$ (Remark~\ref{rem:gap}). The error term is additive, so Theorem~\ref{thm:U-intro} is informative for $\delta$ of order $n^{-1/2}$ down to order $1/n$. For smaller $\delta$ we prove a tail bound, uniform over the same class (Theorem~\ref{thm:M}), and with it:
+
+\begin{theorem}[sharp constant for small $\delta$; Corollary~\ref{cor:epsstar} below]\label{thm:M-intro}
+Let $\eps^*(n,\delta)$ be the smallest $\eps$ such that the shuffled reports of $n$ users are $(\eps,\delta)$-DP for every $\eps_0$-DP randomizer with a countable output set. If $\delta\sqrt n\to0$ and $\delta\ge\exp(-c_3n^{1/3})$ for a suitable $c_3=c_3(\theta)>0$, then
+\[
+\eps^*(n,\delta)=(1+o(1))\sqrt{\frac{2J^*(\theta)}{n}\,\ln\frac{1}{\delta\sqrt n}}\,.
+\]
+At $\delta=c/\sqrt n$ with $c>0$ fixed this formula is no longer valid: $\sqrt n\,\eps^*(n,c/\sqrt n)\to t_c\sqrt{J^*(\theta)}$, where $t_c$ solves $\sqrt{J^*(\theta)}\,\bigl(\varphi(t_c)-t_c\Phi(-t_c)\bigr)=c$ if $0<c<\sqrt{J^*(\theta)/(2\pi)}$, and $t_c=0$ otherwise \textup{(}Corollary~\ref{cor:epsstar}\textup{(iii)}\textup{)}.
+\end{theorem}
+
+The Gaussian limit itself is not new: Shvets \cite{Shv26uniform} obtains the same profile and the same leading calibration for classes of channels defined by a R\'enyi budget of fixed order, and for a fixed channel. Our contribution here is the pure $\eps_0$-DP class, the closed form of $J^*$ with its change of extremal mechanism, and explicit non-asymptotic error terms. Section~\ref{sec:related} gives the comparison.
+
+\paragraph{The original $k$-ary randomized response bound.} The errata also withdrew the proof of \cite[Theorem~5.2]{FMT23}, which bounds shuffled $k$-ary randomized response by the reference pair with parameter $p=1/(e^{\eps_0}+k-1)$, and replaced it by a variant with a different pair. Proposition~\ref{prop:krr} shows that the original statement, not only its proof, fails: at $e^{\eps_0}=2$, $k=4$, $n=2$ a hockey-stick divergence of the shuffled mechanism equals $3/125$ while the claimed bound is $2/125$. The computation is exact and is reproduced by a short program listed in Appendix~\ref{app:checks}.
+
+\subsection{Idea of the proof of Theorem~\ref{thm:main}}
+
+The proof of \cite{FMT23} splits each randomizer into mixture components and simulates the shuffled mechanism token by token from the reference pair. The simulation must assign identities to the users that drew the left-over symbol, and the first user can be among them; this is the step that fails. We do not simulate. By Blackwell's theorem it suffices to compare hockey-stick divergences, one order $a$ at a time.
+
+\emph{The clone density.} Fix the two inputs $x_1^0,x_1^1$ of the first user, and let $f_0,f_1$ be the densities of its two possible output laws at some step. By $\eps_0$-DP every user's output density at that step is at least $c:=\max\{f_0,f_1\}/\theta$. We expand the shuffled likelihood in $c$: every other user contributes either $c$ (``acts as a clone'') or its remainder. The first user is never split. Its whole density is kept as a multiple of $c$, so it is always among the clones, and the event ``the first user drew the left-over symbol'' has no counterpart.
+
+\emph{One step.} After the expansion, $H_a$ of the shuffled pair is bounded by the expected positive part of a sum with one term per clone position. Each term has a law determined by one $\eps_0$-DP pair $(f_0,f_1)$; for the reference pair, and for binary randomized response, the term has a three-point law $\nu_a$. The core of the proof is that, for every convex $h$, the step of an arbitrary $\eps_0$-DP pair gives at most the expectation of $h$ that $\nu_a$ gives (Lemma~\ref{lem:step}). The difficulty is this. Where the ratio $f_0/f_1$ is $\theta$ or $1/\theta$, the clone density equals $(f_0+f_1)/(\theta+1)$, the component that every user dominates in the errata's class. Elsewhere it is smaller, and the first user's density relative to it is no longer one of two extreme values. But for each fixed $a$ the contribution of such an output lies between those of the two extreme ones, and a two-point convexity inequality (Lemma~\ref{lem:two-point}) absorbs it.
+
+\emph{All steps.} A backward induction over the steps, with the convex function ``expected positive part of the remaining reference walk'', handles histories: the randomizer, its clone mass and its mixture may depend on everything output so far (Proposition~\ref{prop:induction}).
+
+Measurability is treated in full: we reduce to countably generated $\sigma$-algebras, choose jointly measurable densities by a martingale argument, and lift Blackwell's kernel from $[0,1]$ to an arbitrary output space (Sections~\ref{sec:meas} and~\ref{sec:blackwell}).
+
+\paragraph{Organisation.} Section~\ref{sec:setting} fixes definitions. Section~\ref{sec:proof} proves Theorem~\ref{thm:main}. Sections~\ref{sec:U} and~\ref{sec:M} prove the first-order and small-$\delta$ results. Section~\ref{sec:krr} treats $k$-ary randomized response, Section~\ref{sec:related} related work, and Section~\ref{sec:provenance} states how the proofs were found and checked. Appendix~\ref{app:checks} describes the machine checks and Appendix~\ref{app:standard} recalls the standard inequalities used.
+
+\section{Setting}\label{sec:setting}
+
+Throughout, $\eps_0>0$ and
+\[
+\theta:=e^{\eps_0}>1 .
+\]
+We write $\ppn{t}:=\max\{t,0\}$ and $[n]:=\{1,\dots,n\}$.
+
+\begin{definition}[hockey-stick divergence; data processing]\label{def:hs}
+For probability measures $P,Q$ on a measurable space and $a\ge0$,
+\[
+H_a(P\|Q):=\sup_{E}\bigl(P(E)-a\,Q(E)\bigr)=\int\Bigl(\frac{dP}{d\lambda}-a\,\frac{dQ}{d\lambda}\Bigr)_{+}\,d\lambda ,
+\]
+the supremum over measurable sets and $\lambda$ any $\sigma$-finite measure dominating $P$ and $Q$, for instance $P+Q$. A mechanism with output laws $M_X$ is $(\eps,\delta)$-DP if $H_{e^\eps}(M_X\|M_{X'})\le\delta$ for all neighbouring $X,X'$. A divergence $\Div$, defined for pairs of probability measures on every measurable space and with values in $[0,\infty]$, \emph{satisfies the data-processing inequality} if $\Div(KP\|KQ)\le \Div(P\|Q)$ for every Markov kernel $K$. Hockey-stick, R\'enyi and all $f$-divergences have this property.
+\end{definition}
+
+\begin{definition}[local randomizers; the adaptive shuffled mechanism]\label{def:shuffle}
+Let $\cX$ be a set (the data domain) and $(S_i,\cS_i)$, $i\in[n]$, measurable spaces. An \emph{adaptive sequence of $\eps_0$-DP local randomizers} is a family $R^{(i)}$, $i\in[n]$, where for every input $x\in\cX$ the map $(z_{1:i-1},B)\mapsto R^{(i)}(z_{1:i-1},x)(B)$ is a Markov kernel from $S_1\times\dots\times S_{i-1}$ with the product $\sigma$-algebra to $(S_i,\cS_i)$, and
+\begin{equation}\label{eq:dp}
+R^{(i)}(z_{1:i-1},x)(B)\le\theta\,R^{(i)}(z_{1:i-1},x')(B)\qquad\text{for all } z_{1:i-1},\ x,x'\in\cX,\ B\in\cS_i .
+\end{equation}
+The \emph{shuffled mechanism} $\As$ takes a dataset $(x_1,\dots,x_n)\in\cX^n$, draws a uniformly random permutation $\pi$ of $[n]$, draws $z_i\sim R^{(i)}(z_{1:i-1},x_{\pi(i)})$ for $i=1,\dots,n$ in turn, and outputs $z_{1:n}$. Its output law assigns to each set $E$ of the product $\sigma$-algebra the probability
+\[
+\frac1{n!}\sum_{\pi}\int R^{(1)}(x_{\pi(1)})(dz_1)\int R^{(2)}(z_1,x_{\pi(2)})(dz_2)\cdots\int R^{(n)}(z_{1:n-1},x_{\pi(n)})(dz_n)\,\bone_E(z_{1:n}).
+\]
+Two datasets are \emph{neighbouring} if they differ in one entry. The law of $\As(X)$ is invariant under reordering $X$, so we take $X_0=(x_1^0,x_2,\dots,x_n)$ and $X_1=(x_1^1,x_2,\dots,x_n)$ and write $M_b$ for the law of $\As(X_b)$, $b\in\{0,1\}$.
+\end{definition}
+
+The kernel property in the history is not an extra hypothesis on the theorem of \cite{FMT23}: without it the law of $\As(X)$ is not defined. No measurability in $x$ and no structure on $\cX$ is needed, since only the $n+1$ inputs $x_1^0,x_1^1,x_2,\dots,x_n$ occur; inputs may coincide. Shuffling the inputs before an adaptive sequence, as here, covers the usual model in which the outputs of one fixed randomizer are shuffled \cite{FMT21}.
+
+\begin{definition}[the reference pair]\label{def:ref}
+On the alphabet $\{0,1,2\}$ let
+\[
+\omega_0:=\frac{(\theta,1,0)}{\theta+1},\qquad \omega_1:=\frac{(1,\theta,0)}{\theta+1},\qquad \omega:=\frac{(1,1,\theta-1)}{\theta+1}.
+\]
+For $b\in\{0,1\}$, $P_b$ is the law on $\{0,\dots,n\}^2$ of the pair (number of $0$s, number of $1$s) among one draw from $\omega_b$ and $n-1$ independent draws from $\omega$.
+\end{definition}
+
+A draw from $\omega$ is a ``clone'' when it is $0$ or $1$, which has probability $2/(\theta+1)$. In the notation of \cite{FMT23}, $P_b$ is $P_b(\eps_0,\frac1{e^{\eps_0}+1})$: with $C\sim\Bin(n-1,\frac2{\theta+1})$, $A\sim\Bin(C,\frac12)$ and $\Delta\sim\Ber(\frac{\theta}{\theta+1})$ one has $P_0=(A+\Delta,\,C-A+1-\Delta)$ and $P_1=(A+1-\Delta,\,C-A+\Delta)$ in law. The pair of \cite{FMT21} is the same with $C\sim\Bin(n-1,e^{-\eps_0})$.
+
+\begin{remark}[the errata's class]\label{rem:class}
+The errata of \cite{FMT23} defines $\mathcal E_{\eps_0}$ as the set of $\eps_0$-DP randomizers such that for all inputs $x_1^0,x_1^1,x_2,\dots,x_n$ there are distributions with $R(x_1^0)=\frac{\theta}{\theta+1}\mathcal Q_1^0+\frac1{\theta+1}\mathcal Q_1^1$, $R(x_1^1)=\frac1{\theta+1}\mathcal Q_1^0+\frac\theta{\theta+1}\mathcal Q_1^1$ and $R(x_i)=\frac1{\theta+1}\mathcal Q_1^0+\frac1{\theta+1}\mathcal Q_1^1+\frac{\theta-1}{\theta+1}\mathcal Q_i$. The first two equations determine $\mathcal Q_1^0,\mathcal Q_1^1$ and give $\mathcal Q_1^0+\mathcal Q_1^1=R(x_1^0)+R(x_1^1)$, so the third is solvable exactly when $R(x_i)\ge(R(x_1^0)+R(x_1^1))/(\theta+1)$. This pointwise form is ours. The class contains $k$-ary randomized response and, under a condition on its parameters, RAPPOR, as the errata shows, but not every $\eps_0$-DP randomizer: on three inputs and three outputs take $R(1)=\frac{(1,\theta,\theta)}{2\theta+1}$, $R(2)=\frac{(\theta,1,\theta)}{2\theta+1}$, $R(3)=\frac{(\theta,\theta,1)}{2\theta+1}$. It is $\eps_0$-DP, and at the third output $R(3)=\frac1{2\theta+1}<\frac{2\theta}{(2\theta+1)(\theta+1)}=\frac{R(1)+R(2)}{\theta+1}$.
+\end{remark}
+
+\section{Proof of Theorem~\ref{thm:main}}\label{sec:proof}
+
+Sections~\ref{sec:meas} to~\ref{sec:proofA} prove part~(i). Section~\ref{sec:blackwell} deduces parts~(ii) and~(iii). Throughout, $n\ge1$, the randomizers $R^{(i)}$, the inputs $x_1^0,x_1^1,x_2,\dots,x_n$ and the laws $M_0,M_1,P_0,P_1$ are as in Section~\ref{sec:setting}. ``The $n+1$ kernels at step $i$'' are the kernels $R^{(i)}(\cdot,x)$ for $x$ in the list $x_1^0,x_1^1,x_2,\dots,x_n$.
+
+\subsection{Measurable densities}\label{sec:meas}
+
+\begin{lemma}[reduction to countably generated $\sigma$-algebras]\label{lem:cg}
+If part~\textup{(i)} of Theorem~\ref{thm:main} holds whenever all $\cS_i$ are countably generated, then it holds in general.
+\end{lemma}
+\begin{proof}
+Fix a set $E$ in the product $\sigma$-algebra $\cS_1\otimes\dots\otimes\cS_n$. We use the following fact: every set in a product $\sigma$-algebra $\bigotimes_j\cS_j$, and every real measurable function on it, is measurable with respect to $\bigotimes_j\cS_j^{\circ}$ for suitable countably generated sub-$\sigma$-algebras $\cS_j^\circ\subseteq\cS_j$. (The sets with this property form a $\sigma$-algebra that contains all rectangles; a function is handled through the countably many sets $\{f<r\}$, $r$ rational.)
+
+Build countable families $\mathcal G_j\subseteq\cS_j$ as follows. Start with families for which $E\in\bigotimes_j\sigma(\mathcal G_j)$. Then, for $i=n,n-1,\dots,1$ in turn, let $\mathcal A_i$ be the countable algebra generated by $\mathcal G_i$ and, for each $B\in\mathcal A_i$ and each of the $n+1$ kernels at step $i$, add to $\mathcal G_1,\dots,\mathcal G_{i-1}$ countably many sets that make $z_{1:i-1}\mapsto R^{(i)}(z_{1:i-1},x)(B)$ measurable. When stage $i$ begins, $\mathcal G_i$ is final, because stage $i$ and the later stages $i-1,\dots,1$ add sets only to families with a smaller index. Put $\cS_i':=\sigma(\mathcal G_i)$ for the final families. The class of $B\in\cS_i'$ for which $z_{1:i-1}\mapsto R^{(i)}(z_{1:i-1},x)(B)$ is $\bigotimes_{j<i}\cS_j'$-measurable is a monotone class containing the algebra $\mathcal A_i$, hence it is all of $\cS_i'$.
+
+Thus the restrictions of the $n+1$ kernels at each step to the $\sigma$-algebras $\cS_i'$ are again Markov kernels. They satisfy \eqref{eq:dp}, which now has fewer sets to test. The law $M_b'$ of the shuffled mechanism built from the restricted kernels is the restriction of $M_b$ to $\bigotimes_i\cS_i'$, because the two agree on rectangles: the iterated integral of a rectangle with sides in $\cS_i'$ involves only the restricted kernels. Therefore, for every $a\ge0$,
+\[
+M_0(E)-a\,M_1(E)=M_0'(E)-a\,M_1'(E)\le H_a(M_0'\|M_1')\le H_a(P_0\|P_1),
+\]
+the last step by the countably generated case. Take the supremum over $E$.
+\end{proof}
+
+From here to the end of Section~\ref{sec:proofA} all $\cS_i$ are countably generated. For each $i$ let $\mu_i(z_{1:i-1},\cdot)$ be the average of the $n+1$ kernels at step $i$. It is a Markov kernel, and each of the $n+1$ kernels is at most $(n+1)\mu_i$.
+
+\begin{lemma}[densities]\label{lem:dens}
+For every $i$ there are jointly measurable functions $f_0^{(i)},f_1^{(i)},f_2^{(i)},\dots,f_n^{(i)}$ of $(z_{1:i-1},z_i)$ with values in $[0,n+1]$ such that, for every history $z_{1:i-1}$: $f_b^{(i)}(z_{1:i-1},\cdot)$ is a density of $R^{(i)}(z_{1:i-1},x_1^b)$ with respect to $\mu_i(z_{1:i-1},\cdot)$ for $b\in\{0,1\}$, $f_j^{(i)}(z_{1:i-1},\cdot)$ is a density of $R^{(i)}(z_{1:i-1},x_j)$ for $j=2,\dots,n$, and the inequalities
+\begin{equation}\label{eq:pointwise}
+f_0^{(i)}\le\theta f_1^{(i)},\qquad f_1^{(i)}\le\theta f_0^{(i)},\qquad f_j^{(i)}\ge\frac{\max\{f_0^{(i)},f_1^{(i)}\}}{\theta}\quad(j=2,\dots,n)
+\end{equation}
+hold at \emph{every} point $(z_{1:i-1},z_i)$.
+\end{lemma}
+\begin{proof}
+Write $w=z_{1:i-1}$. Let $\mathcal P_m$ be the finite partition of $S_i$ generated by the first $m$ sets of a countable generator of $\cS_i$. For a kernel $\nu\le(n+1)\mu_i$ put $d_m(w,z):=\nu(w,A)/\mu_i(w,A)$ for $z\in A\in\mathcal P_m$, and $d_m(w,z):=0$ if $\mu_i(w,A)=0$. Each $d_m$ is jointly measurable. For fixed $w$ the sequence $(d_m(w,\cdot))_m$ is a martingale under $\mu_i(w,\cdot)$ bounded by $n+1$, so it converges $\mu_i(w,\cdot)$-almost surely and in $L^1$ to the Radon--Nikodym derivative of $\nu(w,\cdot)$ on $\sigma(\bigcup_m\mathcal P_m)=\cS_i$. Take $f:=\limsup_md_m$. This gives jointly measurable densities of all $n+1$ kernels.
+
+For fixed $w$, condition \eqref{eq:dp} gives \eqref{eq:pointwise} $\mu_i(w,\cdot)$-almost everywhere. The set $N$ where one of the inequalities fails is jointly measurable, and each section $N_w$ is $\mu_i(w,\cdot)$-null. Redefine all $n+1$ densities to be $1$ on $N$. They are still densities of the same kernels, and \eqref{eq:pointwise} now holds everywhere.
+\end{proof}
+
+Fix such densities and let
+\[
+\Lambda(dz_{1:n}):=\mu_1(dz_1)\,\mu_2(z_1,dz_2)\cdots\mu_n(z_{1:n-1},dz_n),
+\]
+a probability measure on the product space.
+
+\subsection{The reference side}\label{sec:ref}
+
+For $a\ge0$ let $\nu_a$ be the law on $\R$ with
+\begin{equation}\label{eq:nu}
+\nu_a\{\theta-a\}=\frac1{\theta+1},\qquad\nu_a\{1-a\theta\}=\frac1{\theta+1},\qquad\nu_a\{0\}=\frac{\theta-1}{\theta+1},
+\end{equation}
+and for $k\ge0$ and $s\in\R$ let
+\[
+\Gamma_k(s):=\E\,\pp{s+V_1+\dots+V_k},\qquad V_1,V_2,\dots\ \text{independent with law }\nu_a .
+\]
+Then $\Gamma_0(s)=\ppn{s}$, each $\Gamma_k$ is convex, finite and non-negative, and $\Gamma_{k+1}(s)=\E\,\Gamma_k(s+V)$ for $V\sim\nu_a$. The dependence on $a$ is not shown in the notation.
+
+\begin{lemma}\label{lem:ref}
+$H_a(P_0\|P_1)=\Gamma_n(0)/n$ for every $a\ge0$.
+\end{lemma}
+\begin{proof}
+Put the $n$ draws of Definition~\ref{def:ref} in uniformly random order. The resulting sequence $y\in\{0,1,2\}^n$ has probability $m^*_b(y)=\frac1n\sum_{i=1}^n\omega_b(y_i)\prod_{l\ne i}\omega(y_l)$. Since $\omega>0$ everywhere,
+\[
+m^*_0(y)-a\,m^*_1(y)=\frac1n\prod_{l=1}^n\omega(y_l)\cdot\sum_{i=1}^n\frac{\omega_0(y_i)-a\,\omega_1(y_i)}{\omega(y_i)} ,
+\]
+and $(\omega_0-a\omega_1)/\omega$ takes the values $\theta-a$, $1-a\theta$, $0$ at the symbols $0,1,2$. The functions $m^*_0,m^*_1$ depend on $y$ only through the pair $\mathbf n(y)$ of its numbers of $0$s and $1$s, and $P_b(\mathbf n)$ is the sum of $m^*_b(y)$ over the sequences $y$ with $\mathbf n(y)=\mathbf n$. Hence $\sum_{\mathbf n}\ppn{P_0(\mathbf n)-aP_1(\mathbf n)}=\sum_y\ppn{m^*_0(y)-a\,m^*_1(y)}$. Under $y\sim\omega^{\otimes n}$ the summands $(\omega_0-a\omega_1)(y_i)/\omega(y_i)$ are independent with law $\nu_a$.
+\end{proof}
+
+\subsection{The two inequalities that carry the proof}\label{sec:ineq}
+
+\begin{lemma}[two-point inequality]\label{lem:two-point}
+Let $1/\theta\le a\le\theta$, $s\in\R$ and $h:\R\to\R$ convex. Then
+\begin{equation}\label{eq:star}
+\frac{\theta+1}{\theta}\,h\bigl(s+\theta(1-a)\bigr)+\frac{\theta-1}{\theta}\,h(s)\;\le\;h(s+\theta-a)+h(s+1-a\theta).
+\end{equation}
+\end{lemma}
+\begin{proof}
+Let $\mathrm{lo}:=1-a\theta$ and $\mathrm{hi}:=\theta-a$, so that $\mathrm{hi}-\mathrm{lo}=(\theta-1)(1+a)>0$. Because $1/\theta\le a\le\theta$ we have $\mathrm{lo}\le0\le\mathrm{hi}$; and $\mathrm{lo}\le\theta(1-a)\le\mathrm{hi}$, since $\theta(1-a)-\mathrm{lo}=\theta-1$ and $\mathrm{hi}-\theta(1-a)=a(\theta-1)$. For $x\in[\mathrm{lo},\mathrm{hi}]$ convexity gives
+\[
+h(s+x)\le\frac{\mathrm{hi}-x}{\mathrm{hi}-\mathrm{lo}}\,h(s+\mathrm{lo})+\frac{x-\mathrm{lo}}{\mathrm{hi}-\mathrm{lo}}\,h(s+\mathrm{hi}).
+\]
+At $x=\theta(1-a)$ the weights are $\frac{a}{1+a}$ and $\frac1{1+a}$; at $x=0$ they are $\frac{\theta-a}{(\theta-1)(1+a)}$ and $\frac{a\theta-1}{(\theta-1)(1+a)}$. So the left side of \eqref{eq:star} is at most $c_{\mathrm{lo}}\,h(s+\mathrm{lo})+c_{\mathrm{hi}}\,h(s+\mathrm{hi})$ with
+\[
+c_{\mathrm{lo}}=\frac{\theta+1}\theta\cdot\frac a{1+a}+\frac{\theta-a}{\theta(1+a)}=\frac{(\theta+1)a+\theta-a}{\theta(1+a)}=1,\qquad
+c_{\mathrm{hi}}=\frac{\theta+1}{\theta(1+a)}+\frac{a\theta-1}{\theta(1+a)}=1 .\qedhere
+\]
+\end{proof}
+
+\begin{lemma}[one step]\label{lem:step}
+Let $1/\theta\le a\le\theta$, $s\in\R$ and $h:\R\to\R$ convex. Let $\mu$ be a probability measure on a measurable space and $f_0,f_1\ge0$ measurable functions with $\int f_0\,d\mu=\int f_1\,d\mu=1$ and $f_0\le\theta f_1$, $f_1\le\theta f_0$ everywhere. Put
+\[
+c:=\frac{\max\{f_0,f_1\}}{\theta},\qquad \xi:=\frac{f_0-a\,f_1}{c}\ \text{ where } c>0,\quad \xi:=0\ \text{ where } c=0,\qquad\gamma:=\int c\,d\mu .
+\]
+Then $\gamma\le2/(\theta+1)<1$, the function $\xi$ takes values in $[1-a\theta,\theta-a]$, and
+\begin{equation}\label{eq:step}
+\int c\,h(s+\xi)\,d\mu+(1-\gamma)\,h(s)\;\le\;\E\,h(s+V),\qquad V\sim\nu_a .
+\end{equation}
+\end{lemma}
+\begin{proof}
+Where $c>0$ put $u_0:=f_0/c$ and $u_1:=f_1/c$. Then $\max\{u_0,u_1\}=\theta$; since $\min\{f_0,f_1\}\ge\max\{f_0,f_1\}/\theta=c$, also $\min\{u_0,u_1\}\ge1$; and $\xi=u_0-a\,u_1$. So the point $(u_0,u_1)$ lies on the union of the two segments from $(\theta,1)$ to $(\theta,\theta)$ and from $(1,\theta)$ to $(\theta,\theta)$. Let $p:=(\theta-\min\{u_0,u_1\})/(\theta-1)\in[0,1]$. Then
+\[
+(u_0,u_1)=p\,(\theta,1)+(1-p)\,(\theta,\theta)\ \text{ if } f_0\ge f_1,\qquad (u_0,u_1)=p\,(1,\theta)+(1-p)\,(\theta,\theta)\ \text{ if } f_0<f_1 .
+\]
+The map $(u_0,u_1)\mapsto h(s+u_0-a\,u_1)$ is convex. With the abbreviations
+\[
+h_A:=h(s+\theta-a),\qquad h_B:=h(s+1-a\theta),\qquad h_C:=h\bigl(s+\theta(1-a)\bigr),\qquad h_O:=h(s),
+\]
+which are the values at $(\theta,1)$, $(1,\theta)$, $(\theta,\theta)$ and at the origin, we get on $\{c>0\}$
+\[
+h(s+\xi)\le p\,\bone[f_0\ge f_1]\,h_A+p\,\bone[f_0<f_1]\,h_B+(1-p)\,h_C .
+\]
+In particular $\xi$ lies between the values $1-a\theta$ and $\theta-a$ of $u_0-au_1$ at $(1,\theta)$ and $(\theta,1)$, so all functions are bounded. Integrate against $c\,d\mu$: with
+\[
+w_A:=\int c\,p\,\bone[f_0\ge f_1]\,d\mu,\qquad w_B:=\int c\,p\,\bone[f_0<f_1]\,d\mu,\qquad w_C:=\int c\,(1-p)\,d\mu,
+\]
+we have $\gamma=w_A+w_B+w_C$ and $\int c\,h(s+\xi)\,d\mu\le w_Ah_A+w_Bh_B+w_Ch_C$.
+
+The same decomposition of the coordinate functions reads $u_0=\theta p\,\bone[f_0\ge f_1]+p\,\bone[f_0<f_1]+\theta(1-p)$ and $u_1=p\,\bone[f_0\ge f_1]+\theta p\,\bone[f_0<f_1]+\theta(1-p)$. Integrate against $c\,d\mu$ and use $\int c\,u_b\,d\mu=\int f_b\,d\mu=1$ (on $\{c=0\}$ both $f_0$ and $f_1$ vanish):
+\[
+\theta w_A+w_B+\theta w_C=1,\qquad w_A+\theta w_B+\theta w_C=1 .
+\]
+Subtracting, $w_A=w_B=:w$, and then $w_C=(1-(\theta+1)w)/\theta$. Since $w_C\ge0$, the number $\eta:=\frac1{\theta+1}-w$ is non-negative, $w_C=(\theta+1)\eta/\theta$, and
+\[
+\gamma=2w+w_C=\frac2{\theta+1}-\frac{\theta-1}{\theta}\,\eta\le\frac2{\theta+1}.
+\]
+Finally, by \eqref{eq:nu}, $\E\,h(s+V)=\frac{h_A+h_B}{\theta+1}+\frac{\theta-1}{\theta+1}h_O$, so
+\begin{align*}
+\E\,h(s+V)-\Bigl[\int c\,h(s+\xi)\,d\mu+(1-\gamma)h_O\Bigr]
+&\ge\Bigl(\frac1{\theta+1}-w\Bigr)(h_A+h_B)-w_Ch_C+\Bigl(\gamma-\frac2{\theta+1}\Bigr)h_O\\
+&=\eta\Bigl[h_A+h_B-\frac{\theta+1}\theta\,h_C-\frac{\theta-1}\theta\,h_O\Bigr]\ \ge\ 0
+\end{align*}
+by Lemma~\ref{lem:two-point}.
+\end{proof}
+
+\begin{remark}[what Lemma~\ref{lem:step} says]\label{rem:geometry}
+A pair $(f_0,f_1)$ contributes the law of the point $(u_0,u_1)=(f_0,f_1)/c$ under $c\,d\mu$, completed by an atom of mass $1-\gamma$ at the origin; this law has mean $(1,1)$ and lives on the two segments and the origin. If the ratio $f_0/f_1$ takes only the values $\theta$ and $1/\theta$, the law sits on the two end points $(\theta,1)$, $(1,\theta)$ and the origin, $\eta=0$, and \eqref{eq:step} is an equality; moreover $c=(f_0+f_1)/(\theta+1)$, the component that every user's law dominates when the randomizer is in the errata's class (Remark~\ref{rem:class}). In general $c$ is smaller than $(f_0+f_1)/(\theta+1)$. Then $\eps_0$-DP still guarantees that every user's density is at least $c$, which the errata's class would require of the larger component, and the price is that the law of $(u_0,u_1)$ spreads along the segments towards the corner $(\theta,\theta)$, which it reaches where $f_0=f_1$. The corner is not a convex combination of $(\theta,1)$, $(1,\theta)$ and the origin. But for each fixed $a$ the image of the corner on the line, $u_0-au_1=\theta(1-a)$, lies between the images $1-a\theta$ and $\theta-a$ of the end points, and that is all \eqref{eq:star} needs.
+
+Taking $s=0$ in \eqref{eq:step}: the random variable $W$ that equals $\xi$ under $c\,d\mu$ and $0$ with the remaining probability $1-\gamma$ satisfies $\E\,h(W)\le\E\,h(V)$ for every convex $h$. In other words $W$ is dominated by $\nu_a$ in convex order, and among all $\eps_0$-DP pairs binary randomized response, for which $W\sim\nu_a$, gives the largest step.
+\end{remark}
+
+\subsection{Expansion of the shuffled density}\label{sec:expansion}
+
+Fix $a\ge0$. For a step $l$ define the following functions of $z_{1:l}$:
+\[
+c_l:=\frac{\max\{f_0^{(l)},f_1^{(l)}\}}{\theta},\qquad \lambda_{j,l}:=f_j^{(l)}-c_l\ \ (j=2,\dots,n),\qquad d_l:=f_0^{(l)}-a\,f_1^{(l)},
+\]
+and $\xi_l:=d_l/c_l$ where $c_l>0$, $\xi_l:=0$ where $c_l=0$. By \eqref{eq:pointwise}, $\lambda_{j,l}\ge0$; and $d_l=c_l\,\xi_l$ everywhere, because $f_0^{(l)}=f_1^{(l)}=0$ where $c_l=0$. We call $c_l$ the \emph{clone density} at step $l$ and $\lambda_{j,l}$ the \emph{left-over density} of user $j$. For a non-empty $T\subseteq[n]$ let
+\[
+c_T:=\prod_{l\in T}c_l,\qquad \lambda_T:=\E_\tau\Bigl[\prod_{l\in[n]\setminus T}\lambda_{\tau(l),l}\Bigr],
+\]
+where $\tau$ is a uniformly random injective map from $[n]\setminus T$ to $\{2,\dots,n\}$, and $\lambda_{[n]}:=1$.
+
+\begin{lemma}[expansion]\label{lem:expansion}
+$M_b$ has a density $m_b$ with respect to $\Lambda$, $b\in\{0,1\}$, and for every $a\ge0$, at every point,
+\[
+n\,(m_0-a\,m_1)=\sum_{\emptyset\ne T\subseteq[n]}\lambda_T\,c_T\sum_{i\in T}\xi_i,\qquad\text{hence}\qquad
+n\,\ppn{m_0-a\,m_1}\le\sum_{\emptyset\ne T\subseteq[n]}\lambda_T\,c_T\,\Bigl(\sum_{i\in T}\xi_i\Bigr)_{+}.
+\]
+\end{lemma}
+\begin{proof}
+Given the permutation $\pi$, the output has $\Lambda$-density $\prod_if^{(i)}_{\pi(i)}(z_{1:i})$, where the density of user $1$ is $f^{(i)}_b$. Grouping the $n!$ permutations by the step $i=\pi^{-1}(1)$ of user $1$,
+\[
+m_b=\frac1n\sum_{i=1}^nf_b^{(i)}\,B_i,\qquad B_i:=\E_\sigma\Bigl[\prod_{l\ne i}f^{(l)}_{\sigma(l)}\Bigr],
+\]
+with $\sigma$ a uniformly random bijection from $[n]\setminus\{i\}$ to $\{2,\dots,n\}$. Only the factor $f_b^{(i)}$ depends on $b$, so $n\,(m_0-a\,m_1)=\sum_id_i\,B_i$. Insert $f^{(l)}_{\sigma(l)}=c_l+\lambda_{\sigma(l),l}$ and expand the product over the set $L\subseteq[n]\setminus\{i\}$ of steps at which $c_l$ is chosen:
+\[
+B_i=\sum_{L\subseteq[n]\setminus\{i\}}c_L\;\E_\sigma\Bigl[\prod_{l\notin L\cup\{i\}}\lambda_{\sigma(l),l}\Bigr].
+\]
+The restriction of a uniform bijection $[n]\setminus\{i\}\to\{2,\dots,n\}$ to $[n]\setminus(L\cup\{i\})$ is a uniform injection, so the last expectation is $\lambda_{L\cup\{i\}}$. It depends on $(L,i)$ only through $T:=L\cup\{i\}$. Re-index the double sum over $(i,L)$ by $(T,i)$ with $i\in T$:
+\[
+n\,(m_0-a\,m_1)=\sum_{T\ne\emptyset}\lambda_T\sum_{i\in T}d_i\,c_{T\setminus\{i\}}=\sum_{T\ne\emptyset}\lambda_T\,c_T\sum_{i\in T}\xi_i ,
+\]
+using $d_i=c_i\xi_i$. The inequality follows from $\ppn{\sum_Tt_T}\le\sum_T\ppn{t_T}$ and $\lambda_Tc_T\ge0$.
+\end{proof}
+
+In words: $T$ is the set of steps occupied by user $1$ or by another user acting as a clone. User $1$ is always inside $T$. The complement $[n]\setminus T$ contains only users from $2,\dots,n$, and their assignment to those steps is a uniform injection whichever dataset is used.
+
+\subsection{Backward induction over the steps}\label{sec:induction}
+
+\begin{proposition}\label{prop:induction}
+Let $1/\theta\le a\le\theta$. Then
+\[
+\sum_{\emptyset\ne T\subseteq[n]}\int\lambda_T\,c_T\,\Bigl(\sum_{i\in T}\xi_i\Bigr)_{+}\,d\Lambda\;\le\;\Gamma_n(0).
+\]
+\end{proposition}
+\begin{proof}
+For $k\in\{0,\dots,n\}$ call $(T,\tau)$ a \emph{configuration at time $k$} if $T\subseteq[k]$ and $\tau:[k]\setminus T\to\{2,\dots,n\}$ is injective. Let $\cF(T,\tau):=\{2,\dots,n\}\setminus\tau([k]\setminus T)$ be the set of other users not yet used; it has $n-1-(k-|T|)$ elements. For a configuration at time $n$ put $\Psi_n(z_{1:n};T,\tau):=\ppn{\sum_{i\in T}\xi_i(z_{1:i})}$, and for $k=n-1,\dots,0$ define recursively
+\begin{align*}
+\Psi_k(z_{1:k};T,\tau):={}&\int c_{k+1}(z_{1:k+1})\,\Psi_{k+1}\bigl(z_{1:k+1};T\cup\{k+1\},\tau\bigr)\,\mu_{k+1}(z_{1:k},dz_{k+1})\\
+&+\frac1{|\cF|}\sum_{j\in\cF}\int\lambda_{j,k+1}(z_{1:k+1})\,\Psi_{k+1}\bigl(z_{1:k+1};T,\tau\cup\{k+1\mapsto j\}\bigr)\,\mu_{k+1}(z_{1:k},dz_{k+1}),
+\end{align*}
+where $\cF=\cF(T,\tau)$ and the second line is absent if $\cF=\emptyset$. All integrands are bounded, non-negative and jointly measurable.
+
+\emph{\textup{(a)} $\Psi_0(\emptyset,\emptyset)$ equals the left-hand side of the proposition.} Unrolling the recursion with Tonelli's theorem, $\Psi_0(\emptyset,\emptyset)$ is the sum, over all configurations $(T,\tau)$ at time $n$ that the recursion reaches, of
+\[
+\varpi(T,\tau)\int c_T\prod_{l\notin T}\lambda_{\tau(l),l}\,\Bigl(\sum_{i\in T}\xi_i\Bigr)_{+}d\Lambda ,
+\]
+where $\varpi(T,\tau)$ is the product of the factors $1/|\cF|$ collected at the steps $l\notin T$. At the $m$-th such step exactly $m-1$ other users have been used, so $|\cF|=n-m$. Hence a configuration with $T=\emptyset$ is never reached, since its $n$-th such step would have $\cF=\emptyset$; and for $T\ne\emptyset$,
+\[
+\varpi(T,\tau)=\prod_{m=1}^{n-|T|}\frac1{n-m}=\frac{(|T|-1)!}{(n-1)!},
+\]
+which is one over the number of injections from $[n]\setminus T$ to $\{2,\dots,n\}$. Every such injection is reached. Summing over $\tau$ turns the product of left-over densities into $\lambda_T$.
+
+\emph{\textup{(b)} $\Psi_k(z_{1:k};T,\tau)\le\Gamma_{n-k}\bigl(\sum_{i\in T}\xi_i(z_{1:i})\bigr)$ for all $k$, all configurations at time $k$ and all $z_{1:k}$.} For $k=n$ this is an equality, as $\Gamma_0(s)=\ppn{s}$. Let $k<n$, assume the claim for $k+1$, and write $s:=\sum_{i\in T}\xi_i(z_{1:i})$ and $h:=\Gamma_{n-k-1}$. In the first integral $\Psi_{k+1}\le h(s+\xi_{k+1})$. In the second, $\Psi_{k+1}\le h(s)$, and $\int\lambda_{j,k+1}\,d\mu_{k+1}=1-\int c_{k+1}\,d\mu_{k+1}=:1-\gamma$ for every $j$, because each $f_j^{(k+1)}$ is a probability density. Since $h\ge0$, whether or not the second line is present,
+\[
+\Psi_k(z_{1:k};T,\tau)\le\int c_{k+1}\,h(s+\xi_{k+1})\,d\mu_{k+1}+(1-\gamma)\,h(s)\le\E\,h(s+V)=\Gamma_{n-k}(s),
+\]
+by Lemma~\ref{lem:step}, applied to the probability measure $\mu_{k+1}(z_{1:k},\cdot)$, the pair $f_0^{(k+1)}(z_{1:k},\cdot)$, $f_1^{(k+1)}(z_{1:k},\cdot)$ and the convex function $h$. The hypotheses of the lemma hold by Lemma~\ref{lem:dens}. Lemma~\ref{lem:step} is applied separately for each history $z_{1:k}$: the randomizer, its clone mass $\gamma$ and the weights in its proof may depend on $z_{1:k}$ in an arbitrary measurable way.
+
+Parts (a) and (b) at $k=0$ give the proposition.
+\end{proof}
+
+\subsection{Proof of Theorem~\ref{thm:main}\textup{(i)}}\label{sec:proofA}
+
+By Lemma~\ref{lem:cg} we may assume that all $\cS_i$ are countably generated.
+
+\emph{Case $1/\theta\le a\le\theta$.} By Lemma~\ref{lem:expansion}, Proposition~\ref{prop:induction} and Lemma~\ref{lem:ref},
+\[
+H_a(M_0\|M_1)=\int\ppn{m_0-a\,m_1}\,d\Lambda\le\frac1n\sum_{T\ne\emptyset}\int\lambda_T\,c_T\,\Bigl(\sum_{i\in T}\xi_i\Bigr)_{+}d\Lambda\le\frac{\Gamma_n(0)}n=H_a(P_0\|P_1).
+\]
+
+\emph{Case $a>\theta$.} By \eqref{eq:pointwise}, $f_0^{(i)}\le\theta f_1^{(i)}$, so $m_0\le\theta\,m_1$ pointwise by the formula for $m_b$ in the proof of Lemma~\ref{lem:expansion}. Hence $H_a(M_0\|M_1)=0\le H_a(P_0\|P_1)$.
+
+\emph{Case $0\le a<1/\theta$.} Then $m_0-a\,m_1\ge m_0-m_1/\theta\ge0$, so $H_a(M_0\|M_1)=1-a$; and $H_a(P_0\|P_1)\ge1-a$ for every pair, by taking the whole space in Definition~\ref{def:hs}. \qed
+
+\subsection{From hockey-stick divergences to a post-processing}\label{sec:blackwell}
+
+For probability measures $P,Q$ on a common space, the \emph{trade-off function} of \cite{DRS22} is
+\[
+\cT(P,Q)(\alpha):=\inf\bigl\{1-\E_Q[\psi]:\ \E_P[\psi]\le\alpha\bigr\},\qquad\alpha\in[0,1],
+\]
+the infimum over all tests $\psi$, that is, measurable functions with values in $[0,1]$.
+
+\begin{theorem}[Blackwell; {\cite[Theorem~2.10]{DRS22}}]\label{thm:blackwell}
+Let $P,Q$ be probability distributions on $Y$ and $P',Q'$ probability distributions on $Z$. The following are equivalent: \textup{(a)} $\cT(P,Q)\le\cT(P',Q')$; \textup{(b)} there is a randomized algorithm $\mathrm{Proc}:Y\to Z$ with $\mathrm{Proc}(P)=P'$ and $\mathrm{Proc}(Q)=Q'$.
+\end{theorem}
+
+Dong, Roth and Su attribute the theorem to Blackwell \cite{Bla51}; see also \cite{Bla53}. The numbering is that of the arXiv version of \cite{DRS22}. We use the implication (a)$\Rightarrow$(b) only with $Y$ finite and $Z=[0,1]$ with its Borel sets, where a randomized algorithm is a family of $|Y|$ Borel probability measures.
+
+\begin{lemma}\label{lem:tradeoff}
+Let $(P,Q)$ and $(P',Q')$ be two pairs of probability measures, each pair on its own space. If $H_a(Q'\|P')\le H_a(Q\|P)$ for all $a\ge0$, then $\cT(P,Q)\le\cT(P',Q')$.
+\end{lemma}
+\begin{proof}
+For $a\ge0$, $H_a(Q\|P)=\sup_\psi(\E_Q\psi-a\,\E_P\psi)$ over tests $\psi$ with values in $[0,1]$; the supremum is attained by the indicator of $\{dQ>a\,dP\}$. Sorting tests by $\alpha=\E_P\psi$ gives $H_a(Q\|P)=\sup_{\alpha\in[0,1]}\bigl(1-\cT(P,Q)(\alpha)-a\alpha\bigr)$. The function $\cT:=\cT(P,Q)$ is convex, non-increasing and continuous on $[0,1]$ with $\cT(1)=0$ \cite[Proposition~2.2]{DRS22}. Extend it by $+\infty$ outside $[0,1]$. It is then convex and lower semicontinuous, so by the Fenchel--Moreau theorem $\cT(\alpha)=\sup_{y\in\R}(y\alpha-\cT^*(y))$ with $\cT^*(y):=\sup_\alpha(y\alpha-\cT(\alpha))$. For $y=-a\le0$ we get $\cT^*(-a)=H_a(Q\|P)-1$. For $y>0$ the supremum defining $\cT^*(y)$ is attained at $\alpha=1$, so $\cT^*(y)=y$, and $y\alpha-y\le0=0\cdot\alpha-\cT^*(0)$ for $\alpha\in[0,1]$, because $\cT^*(0)=H_0(Q\|P)-1=0$. Hence
+\[
+\cT(P,Q)(\alpha)=\sup_{a\ge0}\bigl(1-a\alpha-H_a(Q\|P)\bigr),\qquad\alpha\in[0,1],
+\]
+and the same formula holds for $(P',Q')$. The hypothesis gives the claim.
+\end{proof}
+
+\begin{lemma}[lifting the kernel to an arbitrary space]\label{lem:lift}
+Let $P_0,P_1$ be distributions on a finite set $\mathsf J$ and $M_0,M_1$ probability measures on an arbitrary measurable space $(S,\cS)$ with $H_a(M_0\|M_1)\le H_a(P_0\|P_1)$ for all $a\ge0$. Then there is a Markov kernel $K$ from $\mathsf J$ to $S$ with $\sum_{j\in\mathsf J}P_b(j)\,K(j,\cdot)=M_b$ for $b\in\{0,1\}$.
+\end{lemma}
+\begin{proof}
+Let $\bar M:=M_0+M_1$ and $\ell:=dM_0/d\bar M:S\to[0,1]$, so that $dM_1/d\bar M=1-\ell$. Let $L_b$ be the law of $\ell$ under $M_b$, a Borel probability measure on $[0,1]$, and $\bar L:=L_0+L_1$, which is the image of $\bar M$ under $\ell$. For Borel $B$, $L_0(B)=\int\bone_B(\ell)\,\ell\,d\bar M=\int_Bx\,\bar L(dx)$, so $dL_0/d\bar L(x)=x$ and $dL_1/d\bar L(x)=1-x$ for $\bar L$-almost every $x$. Therefore
+\[
+H_a(L_0\|L_1)=\int\ppn{x-a(1-x)}\,\bar L(dx)=\int\ppn{\ell-a(1-\ell)}\,d\bar M=H_a(M_0\|M_1)\le H_a(P_0\|P_1).
+\]
+By Lemma~\ref{lem:tradeoff}, with $(P,Q)=(P_1,P_0)$ and $(P',Q')=(L_1,L_0)$, and Theorem~\ref{thm:blackwell}, there is a Markov kernel $K'$ from $\mathsf J$ to $[0,1]$ with $\sum_jP_b(j)K'(j,\cdot)=L_b$. We may assume $P_0(j)+P_1(j)>0$ for all $j$: delete the other points of $\mathsf J$, on which $K$ may be defined arbitrarily. Then $K'(j,\cdot)\le\bar L/(P_0(j)+P_1(j))$, so $K'(j,\cdot)$ has a Borel density $\kappa_j\ge0$ with respect to $\bar L$, and
+\[
+\sum_jP_0(j)\,\kappa_j(x)=x,\qquad\sum_jP_1(j)\,\kappa_j(x)=1-x\qquad\text{for }\bar L\text{-almost every }x.
+\]
+Define $K(j,E):=\int_E\kappa_j(\ell(z))\,\bar M(dz)$. Then $K(j,S)=\int\kappa_j\,d\bar L=1$, and
+\[
+\sum_jP_0(j)\,K(j,E)=\int_E\sum_jP_0(j)\,\kappa_j(\ell(z))\,\bar M(dz)=\int_E\ell\,d\bar M=M_0(E),
+\]
+the exceptional set of $x$ being $\bar L$-null, so that its preimage under $\ell$ is $\bar M$-null. In the same way $\sum_jP_1(j)K(j,E)$ equals $\int_E(1-\ell)\,d\bar M=M_1(E)$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:main}\textup{(ii)} and \textup{(iii)}]
+Part (i) and Lemma~\ref{lem:lift}, with $\mathsf J=\{0,\dots,n\}^2$ and $S=S_1\times\dots\times S_n$ with its product $\sigma$-algebra, give the kernel $K$ with $KP_b=M_b$. If $\Div$ satisfies the data-processing inequality, then $\Div(M_0\|M_1)=\Div(KP_0\|KP_1)\le\Div(P_0\|P_1)$, and the same kernel gives $\Div(M_1\|M_0)\le\Div(P_1\|P_0)$.
+\end{proof}
+
+For hockey-stick divergences, R\'enyi divergences, $f$-divergences and trade-off functions one does not need Lemma~\ref{lem:lift}: they are functions of the law of the likelihood ratio and follow from part (i) through Lemma~\ref{lem:tradeoff} and Theorem~\ref{thm:blackwell} on $[0,1]$.
+
+\subsection{Remarks on the proof}\label{sec:remarks}
+
+\begin{example}[equality]\label{ex:equality}
+Let $\theta=2$, $n=2$, and let both users apply binary randomized response, which reports the input bit with probability $2/3$. Take $X_0=(0,0)$, $X_1=(1,0)$ and $a=3/2$. The number of ones in the output has law $(4,4,1)/9$ on $\{0,1,2\}$ under $X_0$ and $(2,5,2)/9$ under $X_1$, so $H_a(M_0\|M_1)=(4-\frac32\cdot2)/9=1/9$. On the reference side $\nu_a$ has atoms $\frac12,-2,0$ of mass $\frac13$ each, and $\Gamma_2(0)/2=\frac12\bigl(\frac19\cdot1+\frac29\cdot\frac12\bigr)=\frac19$. So part (i) holds with equality at this $a$.
+\end{example}
+
+\begin{remark}[where the argument departs from the proof in \cite{FMT23}]\label{rem:departures}
+\textup{(1)} User $1$ has no left-over component. The proof in \cite{FMT23} writes $R(x_1^b)$ as a mixture of a part that depends on $b$ and a common part, and the common part is merged with the other users' left-over symbol; the errata's objection concerns the conditional probability that user $1$ is among the users with that symbol. In Lemma~\ref{lem:expansion} the whole density of user $1$ at its step is $c_i\cdot(u_0,u_1)$, a multiple of the clone density, and no step conditions on an event about user $1$. The outputs on which $x_1^0$ and $x_1^1$ agree are still present; they are the points near the corner in Remark~\ref{rem:geometry} and are handled by \eqref{eq:star}.
+\textup{(2)} The clone component is different. It is $\max\{f_0,f_1\}/\theta$, which every $\eps_0$-DP user dominates; where the two laws of user $1$ agree it still contains the fraction $1/\theta$ of them, whereas the component of \cite{FMT23} contains only the part where they differ.
+\textup{(3)} No post-processing is constructed from the token counts. Part (i) is proved for each $a$ separately and the kernel comes from Blackwell's theorem.
+\textup{(4)} Adaptivity is handled by backward induction instead of by drawing all symbols before the run, which would need the same mixture weights at every step and history.
+\textup{(5)} Output spaces need not be finite, and the reduction to extremal randomizers used in \cite{FMT23} is not needed.
+\end{remark}
+
+\begin{remark}[a probabilistic reading, and the first proof]\label{rem:firstproof}
+For countable output sets the quantities $\lambda_Tc_T$, split according to the injection $\tau$, are the path probabilities of a sequential process: at each step either a clone is emitted from the sub-probability density $c_l$, or a uniformly chosen unused user among $2,\dots,n$ emits from its left-over density. The functions $\Psi_k$ are conditional expectations of $\ppn{\sum_k W_k}$ along this process, where $W_k$ is the variable of Remark~\ref{rem:geometry} at a clone step and $0$ otherwise. The theorem was first proved in this form, for countable output sets: Lemma~\ref{lem:step} was obtained as a convex-order statement from the stop-loss criterion (a convex function below a piecewise affine one at its three kinks), and Proposition~\ref{prop:induction} as the stability of convex order under sums of adapted steps. The proof presented above was found independently and covers general output spaces; see Section~\ref{sec:provenance}.
+\end{remark}
+
+\begin{remark}[what is not shown]\label{rem:notshown}
+Theorem~\ref{thm:main} compares with the reference pair at clone probability $2/(\theta+1)$ only. It gives no randomizer-specific improvement of the kind sought in \cite[Section~5]{FMT23}; for $k$-ary randomized response see Section~\ref{sec:krr}. It does not treat $(\eps_0,\delta_0)$-DP randomizers. The one-step bound of Lemma~\ref{lem:step} is attained by binary randomized response (Remark~\ref{rem:geometry}), so an improvement valid for all randomizers has to come from elsewhere, for instance from using more about the other users than the lower bound $c_l$ on their densities.
+\end{remark}
+
+\section{The first-order behaviour for every randomizer}\label{sec:U}
+
+Theorem~\ref{thm:main} bounds the shuffled mechanism by a fixed pair. This section and the next ask how large the divergence of the shuffled mechanism can really be, over all randomizers and datasets, when $n$ is large. The setting is narrower than that of Theorem~\ref{thm:main}, and it is the same in both sections.
+
+\paragraph{Setting of Sections~\ref{sec:U} and~\ref{sec:M}.} $R$ is one $\eps_0$-DP local randomizer with a countable output set $\cY$: for every input $x$, $R(x)$ is a probability distribution on $\cY$, and $R(x)(y)\le\theta R(x')(y)$ for all $x,x',y$. All $n\ge2$ users apply $R$; there is no adaptivity. The datasets are $X_b=(x_1^b,x_2,\dots,x_n)$, $b\in\{0,1\}$. The shuffler outputs the histogram $N=(N_y)_{y\in\cY}$ of the $n$ reports, and $Q_b$ denotes the law of $N$ under $X_b$. The histogram and the uniformly shuffled sequence carry the same information, so $H_a(Q_0\|Q_1)=H_a(M_0\|M_1)$ in the notation of Section~\ref{sec:setting}.
+
+\paragraph{Notation.} $r_b:=R(x_1^b)$ and $\Delta:=r_0-r_1$. The laws of the users under $X_1$ are $\rho_1:=r_1$ and $\rho_i:=R(x_i)$ for $i\ge2$. All these laws are pairwise within the factor $\theta$; in particular they have a common support, and we discard the outputs outside it. For a bounded function $v$ on $\cY$ let $m_i(v):=\sum_y\rho_i(y)v(y)$, let $\Var_{\rho_i}(v)$ and $\sd_{\rho_i}(v)$ be its variance and standard deviation under $\rho_i$, and $\osc(v):=\sup v-\inf v$. Put
+\[
+Z_v(N):=\sum_yv(y)\,N_y-\sum_{i=1}^nm_i(v),\qquad J_i:=\sum_y\frac{\Delta(y)^2}{\rho_i(y)} ,
+\]
+and recall $J^*(\theta)=(\theta-1)^2\max\{1/\theta,\,2/(\theta+2)\}$ and $g(u,s)=\E\ppn{sG-u}=s\varphi(u/s)-u\Phi(-u/s)$ for $s>0$; we set $g(u,0):=\ppn{-u}$. For a signed measure $\alpha$ on $\cY$ and a function $q$ on histograms, $\|q\|_1:=\sum_N|q(N)|$ and
+\[
+(\alpha*q)(N):=\sum_y\alpha(y)\,q(N-\be_y),
+\]
+where $\be_y$ is the histogram of the single report $y$ and $q$ vanishes off the histograms. For a set $S$ of users, $q^{(-S)}$ is the law of the histogram of the users outside $S$ under $X_1$. Thus $Q_1=\rho_i*q^{(-i)}$ for every $i$, and $Q_0=r_0*q^{(-1)}$.
+
+\begin{theorem}[uniform first-order theorem]\label{thm:U}
+In the setting above:
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+\item There is a bounded function $v$ on $\cY$ with
+\begin{equation}\label{eq:v}
+\sum_{i=1}^n\rho_i(y)\bigl(v(y)-m_i(v)\bigr)=\Delta(y)\qquad\text{for all }y\in\cY,
+\end{equation}
+unique up to an additive constant, and $\osc(v)\le2\theta(\theta-1)/n$. Put $Z:=Z_v$ and $\sigma^2:=\sum_y\Delta(y)v(y)$. Under $Q_1$, $Z$ is a sum of $n$ independent centred random variables, each bounded in absolute value by $2\theta(\theta-1)/n$, with total variance $\sigma^2$.
+\item $Q_0-Q_1=Q_1Z+D$ with $\|D\|_1\le2(\theta-1)\sqrt\theta\,\sigma/\sqrt{n+1}$.
+\item For every $a>0$,
+\[
+\bigl|H_a(Q_0\|Q_1)-g(a-1,\sigma)\bigr|\le\frac{2(\theta-1)\sqrt\theta\,\sigma}{\sqrt{n+1}}+\frac{2\theta(\theta-1)}n .
+\]
+\item $\sigma^2\le\bigl(\sum_{i=1}^n1/J_i\bigr)^{-1}\le J^*(\theta)/n$, where the middle term is read as $0$ if $r_0=r_1$.
+\item Hence for every $\eps_0$-DP randomizer with a countable output set, every $n\ge2$, every pair of neighbouring datasets and every $a\ge1$,
+\[
+H_a(Q_0\|Q_1)\le g\bigl(a-1,\sqrt{J^*(\theta)/n}\bigr)+\frac{c_{\mathrm U}(\theta)}n,\qquad c_{\mathrm U}(\theta):=2(\theta-1)\sqrt{\theta J^*(\theta)}+2\theta(\theta-1).
+\]
+For binary randomized response with $x_2=\dots=x_n=x_1^1$ when $\eps_0\le\ln2$, and for ternary randomized response with $x_2=\dots=x_n$ equal to the third input when $\eps_0\ge\ln2$, and every $a\ge1$,
+\[
+H_a(Q_0\|Q_1)\ge g\bigl(a-1,\sqrt{J^*(\theta)/(n-1+\theta)}\bigr)-\frac{c_{\mathrm U}(\theta)}n .
+\]
+\end{enumerate}
+\end{theorem}
+
+Here $k$-ary randomized response reports the input with probability $\theta/(\theta+k-1)$ and each other symbol with probability $1/(\theta+k-1)$. With $a-1=t\sigma$ the main term in (c) is $\sigma(\varphi(t)-t\Phi(-t))$, of order $n^{-1/2}$, and the error is of order $1/n$: the profile is pinned to relative error $O(n^{-1/2})$ at every fixed $t$. Nothing depends on the size of the alphabet, on the smallest output probability or on the dataset.
+
+\begin{proof}
+\emph{Step 1: part \textup{(a)}.} Let $\bar\rho:=\frac1n\sum_i\rho_i$ and $d:=\Delta/(n\bar\rho)$, and define the operator
+\[
+(\Pi v)(y):=\sum_{y'}\Pi(y,y')\,v(y'),\qquad\Pi(y,y'):=\sum_{i=1}^n\frac{\rho_i(y)}{n\bar\rho(y)}\,\rho_i(y') .
+\]
+Dividing \eqref{eq:v} by $n\bar\rho(y)$ shows that it reads $v=d+\Pi v$. The kernel $\Pi$ is a Markov kernel with stationary law $\bar\rho$, and $\Pi(y,\cdot)\ge\bar\rho(\cdot)/\theta$ because $\rho_i\ge\bar\rho/\theta$ for every $i$. Writing $\Pi(y,\cdot)=\frac1\theta\bar\rho+(1-\frac1\theta)\tilde\Pi(y,\cdot)$ with a Markov kernel $\tilde\Pi$ gives $\osc(\Pi f)\le(1-\frac1\theta)\osc(f)$ for bounded $f$. Since $\sum_y\bar\rho(y)d(y)=\frac1n\sum_y\Delta(y)=0$, also $\sum_y\bar\rho(y)(\Pi^kd)(y)=0$, and a function with $\bar\rho$-mean zero is bounded in absolute value by its oscillation; so $\sup|\Pi^kd|\le(1-\frac1\theta)^k\osc(d)$. Thus $v:=\sum_{k\ge0}\Pi^kd$ converges uniformly, solves $v=d+\Pi v$, and $\osc(v)\le\theta\,\osc(d)$. As $\bar\rho\ge\max\{r_0,r_1\}/\theta$ and $|\Delta|\le(1-\frac1\theta)\max\{r_0,r_1\}$, we have $|d|\le(\theta-1)/n$, hence
+\[
+|v(y)-m_i(v)|\le\osc(v)\le\frac{2\theta(\theta-1)}n\qquad\text{for all }y\text{ and }i .
+\]
+Two bounded solutions differ by a function $w$ with $w=\Pi w$, so $\osc(w)\le(1-\frac1\theta)\osc(w)$ and $w$ is constant. Next,
+\[
+\sum_i\Var_{\rho_i}(v)=\sum_i\sum_y\rho_i(y)\,v(y)\bigl(v(y)-m_i(v)\bigr)=\sum_yv(y)\Delta(y)=\sigma^2 .
+\]
+Under $Q_1$ the reports $Y_1,\dots,Y_n$ are independent with $Y_i\sim\rho_i$ and $\sum_yv(y)N_y=\sum_iv(Y_i)$, so $Z=\sum_i\zeta_i$ with $\zeta_i:=v(Y_i)-m_i(v)$. This is the last sentence of (a).
+
+\emph{Step 2: an exact decomposition.} Put $\delta_i:=\rho_i\cdot(v-m_i(v))$, a signed measure of total mass $0$; \eqref{eq:v} says $\sum_i\delta_i=\Delta$. Since $N_y=\sum_i\bone[Y_i=y]$, we have $N_yQ_1(N)=\sum_i\rho_i(y)\,q^{(-i)}(N-\be_y)$. Hence
+\[
+Q_1(N)Z(N)=\sum_i\sum_y\rho_i(y)\bigl(v(y)-m_i(v)\bigr)q^{(-i)}(N-\be_y)=\sum_i(\delta_i*q^{(-i)})(N),
+\]
+while $Q_0-Q_1=\Delta*q^{(-1)}=\sum_i\delta_i*q^{(-1)}$. Therefore
+\begin{equation}\label{eq:D}
+D:=Q_0-Q_1-Q_1Z=\sum_{i\ge2}\delta_i*\bigl(q^{(-1)}-q^{(-i)}\bigr)=\sum_{i\ge2}\delta_i*(\rho_i-r_1)*q^{(-1,-i)},
+\end{equation}
+because $q^{(-1)}=\rho_i*q^{(-1,-i)}$ and $q^{(-i)}=r_1*q^{(-1,-i)}$ for $i\ge2$.
+
+\emph{Step 3: a smoothing lemma.} Let $\rho$ be a probability law on $\cY$, let $\alpha=f\rho$ with $f$ bounded and $\sum_yf(y)\rho(y)=0$, and let $q_A$ be the histogram law of $m\ge0$ independent users whose laws $\rho_j$ all satisfy $\rho_j\ge\rho/\theta$. Then
+\begin{equation}\label{eq:smooth}
+\|\alpha*q_A\|_1\le\sd_\rho(f)\sqrt{\frac\theta{m+1}} .
+\end{equation}
+To prove it, write $\rho_j=\frac1\theta\rho+(1-\frac1\theta)\lambda_j$ with probability laws $\lambda_j$. Give each user an independent coin with success probability $1/\theta$; on success the user reports from $\rho$, otherwise from $\lambda_j$. Given the set of successes, of size $B$, and the other reports, the histogram is a fixed shift of a $\Mult(B,\rho)$ histogram. A shift does not change the $\ell^1$ norm, and averaging does not increase it, so $\|\alpha*q_A\|_1\le\E\,\|\alpha*\Mult(B,\rho)\|_1$. Since $\rho(y)\,\Mult(B,\rho)(N-\be_y)=\Mult(B+1,\rho)(N)\,N_y/(B+1)$,
+\[
+\bigl(\alpha*\Mult(B,\rho)\bigr)(N)=\Mult(B+1,\rho)(N)\cdot\frac1{B+1}\sum_yf(y)N_y ,
+\]
+whose $\ell^1$ norm is $\E\bigl|\frac1{B+1}\sum_{j\le B+1}f(Y_j)\bigr|$ for i.i.d.\ $Y_j\sim\rho$, at most $\sd_\rho(f)/\sqrt{B+1}$. Finally $\E(B+1)^{-1/2}\le(\E\frac1{B+1})^{1/2}\le\sqrt{\theta/(m+1)}$ for $B\sim\Bin(m,1/\theta)$, by the identity $\E\frac1{B+1}=\frac{1-(1-1/\theta)^{m+1}}{(m+1)/\theta}$.
+
+\emph{Step 4: part \textup{(b)}.} Fix $i\ge2$ and split the $n-2$ users other than $1$ and $i$ into two groups of sizes $m_A+m_B=n-2$ with $|m_A-m_B|\le1$, so that $(m_A+1)(m_B+1)\ge(n^2-1)/4$. Then $q^{(-1,-i)}=q_A*q_B$, the convolution of the two groups' histogram laws, and $\|\alpha*\beta*q_A*q_B\|_1\le\|\alpha*q_A\|_1\,\|\beta*q_B\|_1$ for signed measures $\alpha,\beta$ on $\cY$. Apply \eqref{eq:smooth} with $\rho=\rho_i$ twice. First to $\alpha=\delta_i$, for which $f=v-m_i(v)$ and $\sd_\rho(f)=s_i:=\sd_{\rho_i}(v)$. Then to $\beta=\rho_i-r_1$, for which $f=1-r_1/\rho_i$ and $\sd_\rho(f)^2\le(\theta-1)^2/\theta$: this is the largest variance of a variable with mean $1$ and values in $[1/\theta,\theta]$ (Appendix~\ref{app:standard}). So
+\[
+\bigl\|\delta_i*(\rho_i-r_1)*q^{(-1,-i)}\bigr\|_1\le s_i\sqrt{\frac\theta{m_A+1}}\cdot\frac{\theta-1}{\sqrt\theta}\sqrt{\frac\theta{m_B+1}}\le\frac{2(\theta-1)\sqrt\theta}{\sqrt{n^2-1}}\,s_i .
+\]
+Sum over $i\ge2$ in \eqref{eq:D} and use $\sum_{i\ge2}s_i\le\sqrt{n-1}\,(\sum_is_i^2)^{1/2}=\sqrt{n-1}\,\sigma$.
+
+\emph{Step 5: part \textup{(c)}.} By (b), $H_a(Q_0\|Q_1)=\sum_N\bigl(Q_1(N)\,(Z(N)-(a-1))+D(N)\bigr)_+$, so
+\[
+\bigl|H_a(Q_0\|Q_1)-\E_{Q_1}\ppn{Z-(a-1)}\bigr|\le\|D\|_1 .
+\]
+If $\sigma=0$ then $Z=0$ almost surely and $\E_{Q_1}\ppn{Z-u}=\ppn{-u}=g(u,0)$. Let $\sigma>0$. By (a), $Z=\sum_i\zeta_i$ with independent centred $\zeta_i$; drop those that vanish identically. Goldstein's bound in the mean central limit theorem \cite[Theorem~1.1]{Gol10} states that the $L^1$ distance between the distribution functions of $Z/\sigma$ and of $G$ is at most $\sigma^{-3}\sum_i\E|\zeta_i|^3$. The $L^1$ distance between distribution functions is the Wasserstein-$1$ distance, and $z\mapsto\ppn{\sigma z-u}$ is $\sigma$-Lipschitz, so for every real $u$
+\[
+\bigl|\E\ppn{Z-u}-g(u,\sigma)\bigr|\le\frac1{\sigma^2}\sum_i\E|\zeta_i|^3\le\max_i\sup|\zeta_i|\le\frac{2\theta(\theta-1)}n .
+\]
+
+\emph{Step 6: part \textup{(d)}.} If $r_0=r_1$ then $\Delta=0$, $v$ is constant and $\sigma=0$. Let $r_0\ne r_1$; then all $J_i>0$ and $\sigma>0$, since $\sigma=0$ forces $v$ to be constant and hence $\Delta=0$ by \eqref{eq:v}. For any bounded $w$, by \eqref{eq:v} and the Cauchy--Schwarz inequality twice,
+\[
+\sum_y\Delta(y)w(y)=\sum_i\Cov_{\rho_i}(v,w)\le\sigma\Bigl(\sum_i\Var_{\rho_i}(w)\Bigr)^{1/2},
+\]
+with equality at $w=v$. For each $i$, since $\sum_y\Delta(y)=0$,
+\[
+\Bigl(\sum_y\Delta(y)w(y)\Bigr)^2=\Bigl(\sum_y\frac{\Delta(y)}{\rho_i(y)}\bigl(w(y)-m_i(w)\bigr)\rho_i(y)\Bigr)^2\le J_i\,\Var_{\rho_i}(w).
+\]
+Take $w=v$: $\sigma^2=\sum_i\Var_{\rho_i}(v)\ge\sigma^4\sum_i1/J_i$, which is the first inequality of (d).
+
+It remains to show $J_i\le J^*(\theta)$. Under $\rho_i$ the pair $(U_0,U_1):=(r_0/\rho_i,\,r_1/\rho_i)$ has mean $(1,1)$ and lies in the hexagon
+\[
+\bigl\{(u_0,u_1):\ 1/\theta\le u_0\le\theta,\ 1/\theta\le u_1\le\theta,\ 1/\theta\le u_0/u_1\le\theta\bigr\}
+\]
+with vertices $\mathsf p_1=(\theta,1)$, $\mathsf p_2=(1,\theta)$, $\mathsf p_3=(\theta,\theta)$, $\mathsf p_4=(\frac1\theta,\frac1\theta)$, $\mathsf p_5=(1,\frac1\theta)$, $\mathsf p_6=(\frac1\theta,1)$; and $J_i=\E(U_0-U_1)^2$. Each point of the hexagon is a convex combination of vertices and $(u_0-u_1)^2$ is convex, so replacing each point by the corresponding mixture of vertices keeps the mean and does not decrease $\E(U_0-U_1)^2$. The supremum over laws on the hexagon with mean $(1,1)$ is therefore the maximum of a linear functional over the polytope of laws on the six vertices with mean $(1,1)$, attained at an extreme point, which has at most three atoms. The supports that carry such a law are
+\[
+\{\mathsf p_3,\mathsf p_4\},\quad\{\mathsf p_2,\mathsf p_5\},\quad\{\mathsf p_1,\mathsf p_6\},\quad\{\mathsf p_1,\mathsf p_2,\mathsf p_4\},\quad\{\mathsf p_3,\mathsf p_5,\mathsf p_6\},
+\]
+with $\E(U_0-U_1)^2$ equal to
+\[
+0,\qquad\frac{(\theta-1)^2}\theta,\qquad\frac{(\theta-1)^2}\theta,\qquad\frac{2(\theta-1)^2}{\theta+2},\qquad\frac{2(\theta-1)^2}{\theta(2\theta+1)}
+\]
+respectively (the weights are $\frac1{\theta+1},\frac\theta{\theta+1}$ for the three pairs, $\frac1{\theta+2},\frac1{\theta+2},\frac\theta{\theta+2}$ for the fourth support and $\frac1{2\theta+1},\frac\theta{2\theta+1},\frac\theta{2\theta+1}$ for the fifth; every other set of at most three vertices either does not contain $(1,1)$ in its convex hull or contains one of the three pairs). The largest value is $J^*(\theta)$: the second for $\theta\le2$ and the fourth for $\theta\ge2$.
+
+\emph{Step 7: part \textup{(e)}.} The function $s\mapsto g(u,s)=\E\ppn{sG-u}$ is non-decreasing on $[0,\infty)$ for every $u$, since $s\mapsto\E\,h(sG)$ is non-decreasing for convex $h$. The upper bound follows from (c), (d) and $\sqrt{n(n+1)}\ge n$.
+
+For the lower bound, in the two named instances all $\rho_i$ with $i\ge2$ equal one law $\rho$, and $J_i=J^*(\theta)$ for $i\ge2$: for binary randomized response $\rho=r_1$ and $(U_0,U_1)$ has the law on $\{\mathsf p_1,\mathsf p_6\}$; for ternary randomized response it has the law on $\{\mathsf p_1,\mathsf p_2,\mathsf p_4\}$. For every bounded $w$, $\Var_{r_1}(w)\le\E_{r_1}(w-m_\rho(w))^2\le\theta\,\Var_\rho(w)$, so $\sum_i\Var_{\rho_i}(w)\le(n-1+\theta)\Var_\rho(w)$. By the first display of Step~6, $\sigma^2=\sup_w(\sum_y\Delta(y)w(y))^2/\sum_i\Var_{\rho_i}(w)$, the supremum over bounded non-constant $w$; hence
+\[
+\sigma^2\ge\sup_w\frac{(\sum_y\Delta(y)w(y))^2}{(n-1+\theta)\Var_\rho(w)}=\frac{J^*(\theta)}{n-1+\theta},
+\]
+the supremum being attained at $w=\Delta/\rho$. Now apply (c), the monotonicity of $g$ in $s$, and $\sigma\le\sqrt{J^*(\theta)/n}$ in the error term.
+\end{proof}
+
+\begin{remark}[the gap between Theorem~\ref{thm:main} and the worst case, to first order]\label{rem:gap}
+By Lemma~\ref{lem:ref}, $H_a(P_0\|P_1)=\frac1n\E\ppn{V_1+\dots+V_n}$ with $V_i$ independent with law $\nu_a$. At $a=1$ the law $\nu_1$ has atoms $\theta-1$, $-(\theta-1)$, $0$ of masses $\frac1{\theta+1},\frac1{\theta+1},\frac{\theta-1}{\theta+1}$: mean $0$ and variance $2(\theta-1)^2/(\theta+1)$. So the reference pair plays the role of a Gaussian shift of variance $2(\theta-1)^2/((\theta+1)n)$, where the true worst case has $J^*(\theta)/n$. The ratio of the two variances is
+\[
+\frac{2(\theta-1)^2/(\theta+1)}{J^*(\theta)}=\frac{2\theta}{\theta+1}\ \ (\theta\le2),\qquad=\frac{\theta+2}{\theta+1}\ \ (\theta\ge2),
+\]
+which is at most $4/3$, with equality at $\theta=2$, and tends to $1$ as $\eps_0\to0$ and as $\eps_0\to\infty$. This suggests that for large $n$, in the setting of this section, the $\eps$ obtained from the reference pair exceeds the best possible one by a factor of at most about $\sqrt{4/3}\approx1.155$. We state this as a computation with the two variances; we do not prove a limit theorem for the reference pair. Table~\ref{tab:gain} is consistent with it: at $\eps_0=0.5$, where binary randomized response is extremal, rows~2 and~4 differ by the factor $1.12$, and $\sqrt{2\theta/(\theta+1)}=1.116$.
+\end{remark}
+
+\section{Small \texorpdfstring{$\delta$}{delta}: a uniform tail bound and the sharp constant}\label{sec:M}
+
+The error term of Theorem~\ref{thm:U} is additive and of order $1/n$, so the theorem says nothing once $\delta$ is below order $1/n$. This section gives a multiplicative bound. The setting and the notation are those of Section~\ref{sec:U}; in addition
+\[
+b:=\osc(v)\le\frac{2\theta(\theta-1)}n,\qquad\kappa:=\kappa(\theta):=12\,\theta^2(\theta^2-1)(\theta-1),\qquad\sigma_*:=\sqrt{J^*(\theta)/n},
+\]
+and $\Rrem:=Q_0/Q_1-1-Z=D/Q_1$, a function of the histogram (recall $1/\theta\le Q_0/Q_1\le\theta$). We write $\ee$ for Euler's number.
+
+\begin{theorem}[uniform tail bound]\label{thm:M}
+In the setting of Section~\ref{sec:U}:
+\begin{enumerate}[label=\textup{(\alph*)},nosep]
+\item $\E_{Q_1}\exp\bigl(n\,|\Rrem|/\kappa\bigr)\le5$.
+\item For all $u>0$ and $0<\beta<1$, with $x:=(1-\beta)u$ and $\bar s:=\sigma^2+bu/3$,
+\[
+H_{1+u}(Q_0\|Q_1)\le\frac{\bar s}{\ee\,x}\exp\Bigl(-\frac{x^2}{2\bar s}\Bigr)+\frac{5\kappa}n\exp\Bigl(-\frac{n\beta u}\kappa\Bigr).
+\]
+\item For $0<u\le J^*/\kappa$, with $c'':=2\theta(\theta-1)/(3J^*)$ and $c':=\kappa/J^*+c''$,
+\[
+H_{1+u}(Q_0\|Q_1)\le\frac1n\Bigl[\frac{2J^*(1+c''u)}{\ee\,u}+5\kappa\Bigr]\exp\Bigl(-\frac{nu^2}{2J^*}\,(1-c'u)\Bigr).
+\]
+This holds for every $\eps_0$-DP randomizer with a countable output set and every pair of neighbouring datasets, and equally for $H_{1+u}(Q_1\|Q_0)$.
+\item There are $c_0,c_1>0$ depending only on $\theta$ such that for the two instances of Theorem~\ref{thm:U}\textup{(e)} and all $1\le t\le c_0n^{1/6}$,
+\[
+H_{1+t\sigma_*}(Q_0\|Q_1)\ge c_1\,\sigma_*\,t^{-2}\exp(-t^2/2).
+\]
+\end{enumerate}
+\end{theorem}
+
+For the consequences, let $\Delta_n(a)$ be the supremum of $H_a(Q_0\|Q_1)$ over all $\eps_0$-DP randomizers with countable output sets and all pairs of neighbouring datasets of size $n$ (exchanging $x_1^0$ and $x_1^1$ covers both directions), and let
+\[
+\eps^*(n,\delta):=\inf\{\eps\ge0:\ \Delta_n(e^\eps)\le\delta\}
+\]
+be the smallest $\eps$ for which every such randomizer, shuffled among $n$ users, is $(\eps,\delta)$-DP. Let $\mathsf g(t):=\varphi(t)-t\Phi(-t)=g(t,1)$; it decreases strictly from $\mathsf g(0)=1/\sqrt{2\pi}$ to $0$ on $[0,\infty)$, since $\mathsf g'(t)=-\Phi(-t)$.
+
+\begin{corollary}[the smallest $\eps$ valid for every randomizer]\label{cor:epsstar}
+With $\Delta_n$, $\eps^*$ and $\mathsf g$ as just defined:
+\begin{enumerate}[label=\textup{(\roman*)},nosep]
+\item There are $c_0,c_1,C_2>0$ depending only on $\theta$ such that for all $n$ and $1\le t\le c_0n^{1/6}$,
+\[
+c_1\,\sigma_*\,t^{-2}\exp(-t^2/2)\le\Delta_n(1+t\sigma_*)\le C_2\,\sigma_*\,t^{-1}\exp(-t^2/2).
+\]
+\item There are $c_3,C_4,\Lambda_0>0$ depending only on $\theta$ such that for all $n$ and $\delta$ with $\delta\ge\exp(-c_3n^{1/3})$ and $\Lambda:=\ln\frac1{\delta\sqrt n}\ge\Lambda_0$,
+\[
+\Bigl|\,\eps^*(n,\delta)\Big/\sqrt{\frac{2J^*(\theta)}n\,\Lambda}\;-1\Bigr|\le C_4\,\frac{\ln\Lambda}\Lambda .
+\]
+In particular, whenever $\delta\sqrt n\to0$ and $\delta\ge\exp(-c_3n^{1/3})$,
+\[
+\eps^*(n,\delta)=(1+o(1))\sqrt{\frac{2J^*(\theta)}n\,\ln\frac1{\delta\sqrt n}}\,.
+\]
+\item \textup{(the upper endpoint)} Let $\delta=c/\sqrt n$ with $c>0$ fixed. If $0<c<\sqrt{J^*/(2\pi)}$, let $t_c>0$ be the unique solution of $\sqrt{J^*}\,\mathsf g(t_c)=c$; then
+\[
+\lim_{n\to\infty}\sqrt n\,\eps^*(n,c/\sqrt n)=t_c\sqrt{J^*} .
+\]
+If $c\ge\sqrt{J^*/(2\pi)}$, then $\lim_{n\to\infty}\sqrt n\,\eps^*(n,c/\sqrt n)=0$.
+\end{enumerate}
+\end{corollary}
+
+The restriction $\delta\sqrt n\to0$ in (ii) cannot be dropped: at $\delta=c/\sqrt n$ the relative error does not vanish. For $\theta=2$ and $c=0.01$ we have $J^*=\frac12$ and $t_c\sqrt{J^*}\approx1.2754$ by (iii), whereas the logarithmic expression of (ii) would give $\sqrt{2J^*\ln(1/c)}\approx2.1460$. For $c$ strictly above $\sqrt{J^*/(2\pi)}$ (which is $0.2821$ at $\theta=2$) the proof of (iii) gives more: $\eps^*(n,c/\sqrt n)=0$ for all large $n$. At $c=\sqrt{J^*/(2\pi)}$ we claim only the limit.
+
+The constants of (c) are large: $\kappa=144$ and $c'\approx291$ at $\theta=2$, so the exponent in (c) is within $20$ percent of $nu^2/(2J^*)$ only for $u<7\cdot10^{-4}$; (c) is an asymptotic statement. The two bounds in (i) differ by a factor $t$. Values of $\delta$ below $\exp(-c_3n^{1/3})$ are not covered.
+
+\begin{proof}[Proof of Theorem~\ref{thm:M}]
+\emph{Step 1: the remainder is a conditional expectation.} Write $f_i:=v-m_i(v)$ and $\eta_i:=\rho_i/r_1-1$, so that $\delta_i=f_i\rho_i$ and $\rho_i-r_1=\eta_ir_1$; note $|f_i|\le b$ and $|\eta_i|\le\theta-1$. For $i\ge2$, the joint probability under $X_1$ of $\{Y_i=y,\ Y_1=y'\}$ and the histogram $N$ is $\rho_i(y)r_1(y')q^{(-1,-i)}(N-\be_y-\be_{y'})$, so
+\[
+\bigl(\delta_i*(\rho_i-r_1)*q^{(-1,-i)}\bigr)(N)=Q_1(N)\,\E_1\bigl[f_i(Y_i)\,\eta_i(Y_1)\mid N\bigr],
+\]
+where $\E_1$ is the expectation under $X_1$. By \eqref{eq:D}, $\Rrem=\sum_{i\ge2}\E_1[T_i\mid N]$ with $T_i:=f_i(Y_i)\eta_i(Y_1)$.
+
+\emph{Step 2: conditioning on the blanket.} Fix $i\ge2$. Every user $j\notin\{1,i\}$ has $\rho_j=\frac1\theta\rho_i+(1-\frac1\theta)\lambda_j$ with a probability law $\lambda_j$. Give each such user an independent coin with success probability $1/\theta$; on success the report is drawn from $\rho_i$, otherwise from $\lambda_j$. Let $\mathcal G_i$ consist of the coins and the reports of the unsuccessful users, let $B$ be the number of successes and $k:=B+1$. Given $\mathcal G_i$, the \emph{pool} consists of $k$ i.i.d.\ users with law $\rho_i$ (user $i$ and the successes) and of user $1$ with law $r_1$. The histogram $\tilde N$ of the pool is a function of $(N,\mathcal G_i)$, and the pool is independent of the unsuccessful reports. Hence $X_i:=\E_1[T_i\mid N,\mathcal G_i]$ is the conditional expectation of $T_i$ given $\tilde N$ in the pool model with $k$ fixed, and $\E_1[T_i\mid N]=\E_1[X_i\mid N]$.
+
+\emph{Step 3: a formula for $X_i$.} In the pool model put $w:=r_1/\rho_i$, with values in $[1/\theta,\theta]$ (so $\eta_i=1/w-1$), and
+\[
+W:=\sum_yw(y)\tilde N_y,\qquad F:=\sum_yf_i(y)\tilde N_y,\qquad C:=\sum_y(1-w(y))f_i(y)\tilde N_y .
+\]
+Then
+\begin{equation}\label{eq:Xi}
+X_i=-\frac{F\,(W-(k+1))+C}{k\,W} .
+\end{equation}
+Indeed, the conditional probability of $\{Y_1=y\}$ given $\tilde N$ is proportional to $r_1(y)\Mult(k,\rho_i)(\tilde N-\be_y)$, that is, to $w(y)\tilde N_y$; so it equals $w(y)\tilde N_y/W$. Given $Y_1=y$ and $\tilde N$, the $k$ i.i.d.\ users are exchangeable with histogram $\tilde N-\be_y$, so $\E[f_i(Y_i)\mid Y_1=y,\tilde N]=(F-f_i(y))/k$. Therefore
+\[
+X_i=\sum_y\frac{w(y)\tilde N_y}W\Bigl(\frac1{w(y)}-1\Bigr)\frac{F-f_i(y)}k=\frac1{kW}\sum_y\tilde N_y(1-w(y))(F-f_i(y))=\frac{F\,(k+1-W)-C}{kW}.
+\]
+Since $W\ge(k+1)/\theta$, we get $|X_i|\le\frac\theta{k(k+1)}\bigl(|F|\,|W-(k+1)|+|C|\bigr)$.
+
+\emph{Step 4: an exponential moment of $X_i$ given $k$.} Split $F=F'+f_i(Y_1)$ and $W-(k+1)=W'+(w(Y_1)-1)$, where $F'$ and $W'$ are the sums of $f_i(Y_j)$ and of $w(Y_j)-1$ over the $k$ i.i.d.\ users. Both are sums of independent centred terms, with values in intervals of length $b$ and $\theta-1/\theta$. By Hoeffding's lemma (Appendix~\ref{app:standard}) the normalized sums $\hat F:=F'/\sqrt{kb^2/4}$ and $\hat W:=W'/\sqrt{k(\theta-1/\theta)^2/4}$ satisfy $\E\exp(\tau\hat F)\le\exp(\tau^2/2)$ for all real $\tau$, and likewise for $\hat W$; hence $\E\exp(r\hat F^2)\le(1-2r)^{-1/2}$ for $0\le r<\frac12$, and likewise for $\hat W$. Using $2|pq|\le p^2+q^2$, $|p|\le(1+p^2)/2$, $\sqrt k\le k$, $\theta-1\le\theta-1/\theta$ and $|C|\le(k+1)(\theta-1)b$:
+\begin{align*}
+(|F'|+b)(|W'|+\theta-1)&\le k\,b\,(\theta-\tfrac1\theta)\bigl[\tfrac38(\hat F^2+\hat W^2)+\tfrac32\bigr],\\
+|X_i|&\le\frac{(\theta^2-1)\,b}k\bigl[\tfrac38(\hat F^2+\hat W^2)+\tfrac52\bigr].
+\end{align*}
+So for $s\ge0$ with $\frac{3s(\theta^2-1)b}{2k}\le\frac12$, by the Cauchy--Schwarz inequality,
+\[
+\E\bigl[\exp(s|X_i|)\mid k\bigr]\le\exp\Bigl(\frac{5s(\theta^2-1)b}{2k}\Bigr)\Bigl(1-\frac{3s(\theta^2-1)b}{2k}\Bigr)^{-1/2}\le\sqrt2\,\exp\Bigl(\frac{5s(\theta^2-1)b}{2k}\Bigr).
+\]
+
+\emph{Step 5: part \textup{(a)}.} By Steps~1 and~2, $|\Rrem|\le\sum_{i\ge2}\E_1[|X_i|\mid N]$. By convexity of the exponential and Jensen's inequality, for $s:=n(n-1)/\kappa$,
+\[
+\E_1\exp\Bigl(\frac n\kappa|\Rrem|\Bigr)\le\frac1{n-1}\sum_{i\ge2}\E_1\exp\bigl(s\,|X_i|\bigr).
+\]
+On the event $\{k\ge n/(2\theta)\}$ we have $\frac{3s(\theta^2-1)b}{2k}\le\frac{3\theta(\theta^2-1)\,b\,n}{\kappa}\le\frac12$, because $b\le2\theta(\theta-1)/n$; then also $\frac{5s(\theta^2-1)b}{2k}\le\frac56$, and by Step~4 this event contributes at most $\sqrt2\,\ee^{5/6}<3.26$. On the event $\{k<n/(2\theta)\}$ we have $B<(n-2)/(2\theta)$, which for $B\sim\Bin(n-2,1/\theta)$ has probability at most $\exp(-(n-2)/(8\theta))$ by the Chernoff bound (Appendix~\ref{app:standard}); and there $|X_i|\le b(\theta-1)$, so $\exp(s|X_i|)\le\exp\bigl(\frac{n}{6\theta(\theta+1)}\bigr)$. The product is at most $\exp\bigl(\frac1{4\theta}-\frac n{24\theta}\bigr)<1.29$. In total the bound is below $5$.
+
+\emph{Step 6: part \textup{(b)}.} Since $H_{1+u}(Q_0\|Q_1)=\E_{Q_1}\ppn{Q_0/Q_1-1-u}$ and $Q_0/Q_1-1=Z+\Rrem$,
+\[
+H_{1+u}(Q_0\|Q_1)\le\E_{Q_1}\ppn{Z-x}+\E_{Q_1}\ppn{\Rrem-\beta u},\qquad x=(1-\beta)u .
+\]
+By (a) and Markov's inequality $Q_1(\Rrem>y)\le5\exp(-ny/\kappa)$, so the second term is $\int_{\beta u}^\infty Q_1(\Rrem>y)\,dy\le\frac{5\kappa}n\exp(-n\beta u/\kappa)$. For the first term use $\ppn{y}\le\exp(\tau y)/(\ee\tau)$ for $\tau>0$ and Bernstein's bound on the moment generating function of a sum of independent centred variables bounded above by $b$ (Appendix~\ref{app:standard}): $\E_{Q_1}\exp(\tau Z)\le\exp\bigl(\frac{\tau^2\sigma^2}{2(1-\tau b/3)}\bigr)$ for $0<\tau<3/b$. With $\tau:=x/(\sigma^2+bx/3)$ this gives
+\[
+\E_{Q_1}\ppn{Z-x}\le\frac{\sigma^2+bx/3}{\ee\,x}\exp\Bigl(-\frac{x^2}{2(\sigma^2+bx/3)}\Bigr),
+\]
+and the right side increases when $\sigma^2+bx/3$ is replaced by the larger number $\bar s$.
+
+\emph{Step 7: part \textup{(c)}.} In (b) use $\sigma^2\le J^*/n$ (Theorem~\ref{thm:U}(d)) and $b\le2\theta(\theta-1)/n$, so that $\bar s\le J^*(1+c''u)/n$, and choose $\beta:=\kappa u/(2J^*)\le\frac12$. Then $(1-\beta)^2/(1+c''u)\ge1-\kappa u/J^*-c''u=1-c'u$, $1/(1-\beta)\le2$, and $n\beta u/\kappa=nu^2/(2J^*)$. Exchanging $x_1^0$ and $x_1^1$ gives the bound for $H_{1+u}(Q_1\|Q_0)$.
+
+\emph{Step 8: part \textup{(d)}.} In both instances all other users have one law $\rho$. As in the proof of Lemma~\ref{lem:ref}, the shuffled sequence $y$ then has probability $\rho^{\otimes n}(y)\cdot\frac1n\sum_i(r_b/\rho)(y_i)$ under $X_b$, so with $(U_{0,i},U_{1,i}):=(r_0/\rho,\,r_1/\rho)(Y_i)$ for i.i.d.\ $Y_i\sim\rho$,
+\[
+H_{1+u}(Q_0\|Q_1)=\frac1n\,\E\Bigl(\sum_{i\le n}\bigl(U_{0,i}-(1+u)\,U_{1,i}\bigr)\Bigr)_{+}.
+\]
+The variables $\xi_i:=U_{0,i}-U_{1,i}$ have mean $0$, variance $J^*$ (Step~6 of the proof of Theorem~\ref{thm:U}) and $|\xi_i|\le\theta-1/\theta$; the $U_{1,i}$ have mean $1$ and values in $[1/\theta,\theta]$. Let $u=t\sigma_*$ and $\gamma:=1/(2t^2)$. On the event $\{\sum_i\xi_i\ge un(1+2\gamma)\}\cap\{\sum_iU_{1,i}\le n(1+\gamma)\}$ the sum above is at least $un\gamma$, and $un(1+2\gamma)=(t+1/t)\sqrt{nJ^*}$, so
+\[
+H_{1+u}(Q_0\|Q_1)\ge u\gamma\Bigl[\Prob\Bigl(\sum_i\xi_i\ge(t+\tfrac1t)\sqrt{nJ^*}\Bigr)-\Prob\Bigl(\sum_iU_{1,i}>n(1+\gamma)\Bigr)\Bigr].
+\]
+For the first probability we use Cram\'er's theorem on moderate deviations in the form recorded by Fang and Koike \cite[equation~(1.1)]{FK22}, who quote it from Petrov \cite[Chapter~8, equation~(2.41)]{Pet75}: for i.i.d.\ $X_1,\dots,X_n$ with mean $0$, variance $1$ and $\E\exp(|X_1|/\beta_0)\le C_0<\infty$ for some $\beta_0>0$, the normalized sum $S:=(X_1+\dots+X_n)/\sqrt n$ satisfies
+\[
+\Bigl|\frac{\Prob(S>y)}{\Prob(G>y)}-1\Bigr|\le A\,\frac{1+y^3}{\sqrt n}\qquad\text{for }0\le y\le a_0n^{1/6},
+\]
+with $A,a_0>0$ depending only on $\beta_0$ and $C_0$. We did not consult \cite{Pet75} itself. Apply this to $X_i=\xi_i/\sqrt{J^*}$, whose law depends on $\theta$ only, at $y=t+1/t\le2t\le2c_0n^{1/6}$. Here $y^3\le8c_0^3\sqrt n$, and $n^{-1/2}\le c_0^3$ because the range of $t$ is non-empty only if $n\ge c_0^{-6}$; so for $c_0$ small the right side is at most $\frac12$ and the ratio is at least $\frac12$. Moreover $\Prob(G>y)\ge\varphi(y)/(2y)$ for $y\ge1$ (Appendix~\ref{app:standard}) and $\varphi(t+1/t)\ge\ee^{-3/2}\varphi(t)$ for $t\ge1$, so the first probability is at least $c\,\varphi(t)/t$ with $c>0$ absolute. By Hoeffding's inequality the second probability is at most $\exp\bigl(-n/(2t^4(\theta-1/\theta)^2)\bigr)$; since $n/t^4\ge t^2/c_0^6$ in the range of $t$, it is at most half of $c\,\varphi(t)/t$ when $c_0$ is small. (For binary randomized response $U_{1,i}=1$ and the second probability is zero.) Hence $H_{1+u}(Q_0\|Q_1)\ge u\gamma\cdot\frac c2\,\varphi(t)/t=c_1\sigma_*t^{-2}\exp(-t^2/2)$.
+\end{proof}
+
+\begin{proof}[Proof of Corollary~\ref{cor:epsstar}]
+\emph{\textup{(i)}.} The lower bound is Theorem~\ref{thm:M}(d). For the upper bound apply Theorem~\ref{thm:M}(c) with $u=t\sigma_*$; take $c_0\le(\sqrt{J^*}/\kappa)^{1/3}$, so that $u\le c_0^3\sqrt{J^*}\le J^*/\kappa$ whenever the range of $t$ is non-empty, that is, $n\ge c_0^{-6}$. Then $nu^2/(2J^*)=t^2/2$, the quantity $c'u\,t^2=c'\sqrt{J^*}\,t^3/\sqrt n\le c'\sqrt{J^*}c_0^3$ is bounded, $\frac1n\cdot\frac{2J^*(1+c''u)}{\ee u}=\frac{2\sigma_*(1+c''u)}{\ee t}$, and $5\kappa/n\le C\sigma_*/t$ because $t\le\sqrt n$.
+
+\emph{\textup{(ii)}.} Note $\sigma_*/\delta=\sqrt{J^*}\,\ee^{\Lambda}$, and that $\Lambda\le c_3n^{1/3}$ by the hypothesis on $\delta$. Take $c_3:=c_0^2/4$ and let $t_+:=\sqrt{2\Lambda+2\ln(C_2\sqrt{J^*})}$. For $\Lambda_0$ large, $1\le t_+\le c_0n^{1/6}$, and by (i)
+\[
+\Delta_n(1+t_+\sigma_*)\le C_2\,\sigma_*\exp(-t_+^2/2)=\sigma_*\,\ee^{-\Lambda}/\sqrt{J^*}=\delta ,
+\]
+so $\eps^*(n,\delta)\le\ln(1+t_+\sigma_*)\le t_+\sigma_*=\sqrt{(2J^*/n)\Lambda}\,(1+O(1/\Lambda))$. In the other direction let $t_-:=\sqrt{2\Lambda-2\ln(2\Lambda)-C_3}$ with $C_3:=2|\ln(c_1\sqrt{J^*})|+1$. For $\Lambda_0$ large, $1\le t_-\le c_0n^{1/6}$, and $t_-^2/2+\ln(t_-^2)\le\Lambda-C_3/2<\Lambda+\ln(c_1\sqrt{J^*})$, so by (i)
+\[
+\Delta_n(1+t_-\sigma_*)\ge c_1\,\sigma_*\,t_-^{-2}\exp(-t_-^2/2)>\sigma_*\,\ee^{-\Lambda}/\sqrt{J^*}=\delta .
+\]
+Since $a\mapsto\Delta_n(a)$ is non-increasing, $\eps^*(n,\delta)\ge\ln(1+t_-\sigma_*)\ge t_-\sigma_*(1-t_-\sigma_*/2)$. Here $t_-\sigma_*\le c_0\sqrt{J^*}\,n^{-1/3}\le c_0\sqrt{J^*}\,c_3/\Lambda$, and $t_-=\sqrt{2\Lambda}\,(1-O(\ln\Lambda/\Lambda))$. The two bounds give (ii).
+
+\emph{\textup{(iii)}.} By Theorem~\ref{thm:U}(e), for $t\ge0$,
+\[
+\sigma_*\mathsf g(t)+\frac{c_{\mathrm U}(\theta)}n\ \ge\ \Delta_n(1+t\sigma_*)\ \ge\ g\bigl(t\sigma_*,\sigma'\bigr)-\frac{c_{\mathrm U}(\theta)}n,\qquad\sigma':=\sqrt{J^*/(n-1+\theta)},
+\]
+where we used $g(t\sigma_*,\sigma_*)=\sigma_*\mathsf g(t)$. Since $\partial g(u,s)/\partial s=\varphi(u/s)\le1/\sqrt{2\pi}$ and $\sigma_*-\sigma'\le\sqrt{J^*}(\theta-1)/(2n^{3/2})$, there is $C'=C'(\theta)$ with
+\begin{equation}\label{eq:central}
+\bigl|\sqrt n\,\Delta_n(1+t\sigma_*)-\sqrt{J^*}\,\mathsf g(t)\bigr|\le\frac{C'}{\sqrt n}\qquad\text{for all }t\ge0\text{ and }n\ge2 .
+\end{equation}
+Let $0<c<\sqrt{J^*/(2\pi)}$ and $0<\eta<t_c$. Then $\sqrt{J^*}\mathsf g(t_c+\eta)<c<\sqrt{J^*}\mathsf g(t_c-\eta)$. By \eqref{eq:central}, for all large $n$, $\Delta_n(1+(t_c+\eta)\sigma_*)<c/\sqrt n<\Delta_n(1+(t_c-\eta)\sigma_*)$, hence
+\[
+\ln\bigl(1+(t_c-\eta)\sigma_*\bigr)\le\eps^*(n,c/\sqrt n)\le\ln\bigl(1+(t_c+\eta)\sigma_*\bigr).
+\]
+Multiply by $\sqrt n$, let $n\to\infty$ and then $\eta\to0$. If $c\ge\sqrt{J^*/(2\pi)}=\sqrt{J^*}\,\mathsf g(0)$, then for every $\eta>0$ we have $\sqrt{J^*}\mathsf g(\eta)<c$, so $\Delta_n(1+\eta\sigma_*)<c/\sqrt n$ for all large $n$ and $0\le\sqrt n\,\eps^*(n,c/\sqrt n)\le\eta\sqrt{J^*}$. If $c>\sqrt{J^*/(2\pi)}$ the same argument works with $\eta=0$ and gives $\eps^*(n,c/\sqrt n)=0$ for all large $n$.
+\end{proof}
+
+\section{The original bound for \texorpdfstring{$k$}{k}-ary randomized response}\label{sec:krr}
+
+For $k\ge2$, $k$-ary randomized response on the inputs $\{1,\dots,k\}$ reports the input with probability $\theta/(\theta+k-1)$ and each other symbol with probability $1/(\theta+k-1)$; it is $\eps_0$-DP. For $p\in[0,1/(\theta+1)]$ let $P_b(\eps_0,p)$ denote the pair of \cite[equations~(1)--(2)]{FMT23}: the law of (number of $0$s, number of $1$s) among one draw from $(\theta p,\,p,\,1-\theta p-p)$ if $b=0$, or from $(p,\,\theta p,\,1-\theta p-p)$ if $b=1$, and $n-1$ independent draws from $(p,\,p,\,1-2p)$. At $p=1/(\theta+1)$ this is the pair of Definition~\ref{def:ref}.
+
+Theorem~5.2 of \cite{FMT23}, in its first version, states that when every local randomizer is $k$-ary randomized response applied to a function of the input, then ``for any distance measure $D$ that satisfies the data processing inequality, and any two neighbouring datasets'', the divergence of the shuffled outputs is at most that of the pair $P_0(\eps_0,p_k),P_1(\eps_0,p_k)$ with $p_k:=1/(e^{\eps_0}+k-1)$. The errata withdraws the proof and replaces the statement by a bound with a different pair, on four symbols, noting that the new bound ``no longer exactly matches the lower bound given in Theorem~5.3''.
+
+\begin{proposition}[the original Theorem~5.2 of \cite{FMT23} fails for $k=4$]\label{prop:krr}
+Let $\theta=2$, $k=4$, $n=2$, let both users apply $4$-ary randomized response, and let $X_0=(1,3)$, $X_1=(2,3)$. Then
+\[
+H_{8/5}(M_0\|M_1)=\frac3{125}\ >\ \frac2{125}=H_{8/5}\bigl(P_0(\eps_0,\tfrac15)\,\big\|\,P_1(\eps_0,\tfrac15)\bigr).
+\]
+Since $H_{8/5}$ satisfies the data-processing inequality, the conclusion of the original Theorem~5.2 does not hold for this instance.
+\end{proposition}
+\begin{proof}
+Here $p_4=\frac15$, and the output laws are $R(1)=\frac{(2,1,1,1)}5$, $R(2)=\frac{(1,2,1,1)}5$, $R(3)=\frac{(1,1,2,1)}5$. With one other user, whose law $R(3)$ does not depend on $b$,
+\[
+M_b(y_1,y_2)=\tfrac12\bigl[R(x_1^b)(y_1)R(3)(y_2)+R(3)(y_1)R(x_1^b)(y_2)\bigr],
+\]
+so with $a=\frac85$ and $u:=(R(1)-aR(2))/R(3)=\bigl(\frac25,-\frac{11}5,-\frac3{10},-\frac35\bigr)$,
+\[
+H_a(M_0\|M_1)=\frac12\sum_{y_1,y_2}R(3)(y_1)R(3)(y_2)\,\ppn{u(y_1)+u(y_2)}=\frac12\Bigl(\frac1{25}\cdot\frac45+2\cdot\frac2{25}\cdot\frac1{10}\Bigr)=\frac3{125}:
+\]
+the sum $u(y_1)+u(y_2)$ is positive only for $(y_1,y_2)=(1,1)$, where it is $\frac45$, and for $(1,3)$ and $(3,1)$, where it is $\frac1{10}$. The same computation for the claimed pair, in which the first user has law $\frac{(2,1,2)}5$ or $\frac{(1,2,2)}5$ and the other user $\frac{(1,1,3)}5$, has $u'=\bigl(\frac25,-\frac{11}5,-\frac25\bigr)$; only the first symbol twice gives a positive sum, and the value is $\frac12\cdot\frac1{25}\cdot\frac45=\frac2{125}$. Both values are reproduced from the definitions, by enumeration of all permutations in rational arithmetic, by the program listed in Appendix~\ref{app:krr-listing}.
+\end{proof}
+
+\begin{remark}\label{rem:krr}
+\textup{(1)} The instance is the one used for the lower bound in \cite[Theorem~5.3]{FMT23}: $X_0=(1,3,\dots,3)$, $X_1=(2,3,\dots,3)$. The proof of that lower bound maps the output symbols $3,\dots,k$ to one symbol, which turns the shuffled pair into the pair $P_b(\eps_0,p_k)$; so $H_a(P_0(\eps_0,p_k)\|P_1(\eps_0,p_k))\le H_a(M_0\|M_1)$ always, and Proposition~\ref{prop:krr} shows that the inequality can be strict. The merged symbol loses information when $k\ge4$: the symbol $3$ is the other users' true value, twice as likely from them as the symbol $4$ here, while the first user emits $3$ and $4$ with equal probability. For $k=3$ nothing is merged, and at the parameters of the proposition both sides equal $3/80$.
+
+\textup{(2)} The same program evaluates $\max_a\bigl[H_a(M_0\|M_1)-H_a(P_0(\eps_0,p_k)\|P_1(\eps_0,p_k))\bigr]$ exactly on this family of instances for $k\in\{3,4,5,6\}$, $\theta\in\{\frac32,2,5\}$ and $n\in\{2,3,4\}$. The maximum is $0$ in all nine cases with $k=3$ and positive in all $27$ cases with $k\ge4$; for $\theta=2$ it is $\frac1{125},\frac4{875},\frac4{1875}$ at $k=4$, $\frac1{126},\frac1{270},\frac1{351}$ at $k=5$ and $\frac1{147},\frac{18}{4459},\frac{108}{40817}$ at $k=6$, for $n=2,3,4$. We claim nothing beyond the computed cases.
+
+\textup{(3)} Theorem~\ref{thm:main} applies to these instances and is not contradicted: at the parameters of the proposition the general pair gives $H_{8/5}(P_0\|P_1)=\frac4{45}>\frac3{125}$. The proposition concerns only the original Theorem~5.2. We make no claim about the errata's replacement for it, nor about the original Lemma~3.5 of \cite{FMT23} for parameter values $p^*<1/(e^{\eps_0}+1)$.
+\end{remark}
+
+\section{Related work}\label{sec:related}
+
+\paragraph{General amplification bounds.} The first amplification bounds for shuffling are due to Erlingsson et al.~\cite{EFMRTT19} and, for binary randomized response, Cheu et al.~\cite{CSUZZ19}. Balle et al.~\cite{BBGN19} introduced the privacy blanket; for an arbitrary $\eps_0$-DP randomizer their decomposition has blanket mass $\gamma\ge e^{-\eps_0}$. Feldman, McMillan and Talwar \cite{FMT21} gave the clone reduction with $\Bin(n-1,e^{-\eps_0})$ clones, which \cite{FMT23} describe as ``the best known upper bound from prior work for adaptive shuffling using arbitrary $\eps_0$-DP local randomizers''. The sub-probability density $\max\{f_0,f_1\}/\theta$ of Section~\ref{sec:expansion} is a blanket in the sense of \cite{BBGN19} that depends on the pair $(x_1^0,x_1^1)$, as the clones of \cite{FMT21} do; its mass is at most $2/(\theta+1)$ and the first user's density is a bounded multiple of it. Numerical accountants evaluate such reductions: \cite{FMT23} point to the accountant of Koskela, Heikkil\"a and Honkela \cite{KHH21}, which relies on the reduction of \cite{FMT21}, and dominating pairs \cite{ZDW22} are the standard interface. Theorem~\ref{thm:main}(i) makes the pair with $\Bin(n-1,\frac2{\theta+1})$ clones available to any such accountant, for every randomizer.
+
+\paragraph{The withdrawn theorem.} To our knowledge the conjecture of the errata was open. The arXiv record of \cite{FMT23} has two versions, the second carrying the errata. Su, Cheng and Wang \cite{SCW25} discuss the flaw and its consequences at length: besides the two passages quoted in the introduction, they state that ``this error has been propagated in subsequent works'' and give optimal decompositions for specific mechanisms rather than a bound for all randomizers. Takagi and Liew \cite{TL26} note that a lemma of Wang et al.~\cite{WPL24} ``implicitly assumes the existence of a nontrivial post-processing map (see the errata of'' \cite{FMT23}``)''. That lemma, by its authors' description, ``generalizes the stronger clone reduction [\dots] albeit with a similar underlying proof'' \cite{WPL24}; it is more general than Theorem~3.1 of \cite{FMT23}, and our result does not address it. Wang, Su, Ye, Shokri and Su \cite{WSYSS23} analyse shuffling in terms of $f$-DP starting from the pair of \cite{FMT23}: ``As noted in'' \cite{FMT23}, ``the shuffling procedure introduces mixtures of binomial distributions'', with $C\sim\mathrm{Binom}(n-1,2/(e^{\eps_0}+1))$. By Theorem~\ref{thm:main} this starting point is valid for every $\eps_0$-DP randomizer; we have not examined the rest of their analysis. We searched for a proof or a refutation of the conjecture, including in the later work of its authors, and found none; we cannot exclude an unpublished or unindexed one.
+
+\paragraph{Feldman and Shenfeld.} The recent paper \cite{FS26} reduces shuffling to $1$-out-of-$m$ random allocation with $m\approx e^{-\eps_0}n$, aiming at the Gaussian mechanism and at accurate accounting for DP-SGD. Its reduction uses clone probability ``$p\coloneqq e^{-\eps_0}$'', and for a generic pure $\eps_0$-DP algorithm its bound is taken ``at clone probability $p=e^{-\eps_0}$''. The authors remark that ``[f]or pure DP algorithms with large $\eps_0$,'' \cite{FMT21} ``achieve a better dependence on $\eps_0$ by hiding the distinguished response among clones of both neighboring inputs rather than only of the null element.'' The paper does not discuss the conjecture of the errata. The two results are complementary: Theorem~\ref{thm:main} concerns pure $\eps_0$-DP randomizers and the two-sided clones of \cite{FMT21,FMT23}; whether the larger clone probability $2/(\theta+1)$ can be combined with the random-allocation reduction is a question we leave open.
+
+\paragraph{Shvets: sharp asymptotics for a common channel.} Closest to Sections~\ref{sec:U} and~\ref{sec:M} is a series of preprints by Shvets. The Zenodo record \cite{Shv26uniform} studies, in the words of its abstract, ``independent one-message shuffling through a common channel with replacement adjacency and arbitrary deterministic backgrounds'', for classes of channels defined by a local R\'enyi budget of one fixed order $\alpha$, ``without a pointwise likelihood-ratio cap''. For $\alpha>2$ it proves that $\sqrt n$ times the worst hockey-stick divergence at order $1+t/\sqrt n$ converges to $\sqrt{V}\varphi(t/\sqrt V)-t\,\Phi(-t/\sqrt V)$, where $V=V_\alpha(\rho)$ is the supremum of $J(p,q;r)=\int(q-p)^2/r$ over the triples allowed by the budget; for $\alpha\ge3$ it proves that the smallest $\eps$ at $\delta=d/n$ is asymptotically $\sqrt{V\log n/n}$; and for a fixed channel with a third-order budget it identifies the coefficient $\sup_rJ(p,q;r)$. The functional $J$ is the $J_i$ of Section~\ref{sec:U}, and these limits have the form of Theorem~\ref{thm:U}(e) and Corollary~\ref{cor:epsstar}. So the Gaussian shape of the worst case and the role of $J$ are not new here. For a fixed randomizer, Takagi and Liew \cite{TL26} had already expressed the leading behaviour of the privacy profile through ``shuffle indices'', the upper one being $1/\sup\sqrt J$ in our notation. The differences are these. The statements of \cite{Shv26uniform} are limits; in its words the calibration result ``is a leading-order limit, not a finite-sample approximation guarantee''. Its classes are R\'enyi-budget classes of fixed finite order, and it evaluates $V_\alpha$ in closed form only at order three, on an interval of budgets. Theorems~\ref{thm:U} and~\ref{thm:M} treat the class of all $\eps_0$-DP randomizers, give the closed form $J^*(\theta)$ with the change of extremal mechanism at $\eps_0=\ln2$, and have explicit error terms for every $n$; we have not found $J^*(\theta)$ stated elsewhere. Neither work implies the other.
+
+With respect to Theorem~\ref{thm:main} the record \cite{Shv26uniform} is a near miss of a different kind. Its results are uniform over the other users' values, but, as its scope section says, they ``concern replacement adjacency, independent messages, a common channel, and one message per user. Adaptive within-round dependence and arbitrary multi-message protocols require further arguments.'' It contains no finite-$n$ domination by a fixed pair and does not discuss the conjecture. An exact finite-$n$ envelope for every mechanism does appear in an earlier preprint of the same author \cite[Appendix~D]{Shv26critical}, but only when all other users hold the same value as one of the two neighbours: there binary randomized response dominates, and the appendix shows by an example ($5/32$ against $4/27$) that this envelope fails for other backgrounds and ``supplies no worst-case shuffle-DP guarantee over arbitrary common backgrounds''. A further preprint \cite{Shv26fixed} treats binary inputs, a fixed full-support channel and interior compositions. Theorem~\ref{thm:main} has no such restriction: arbitrary values of the other users, arbitrary adaptive randomizers, every $n$.
+
+\section{How the proofs were found and checked}\label{sec:provenance}
+
+The proofs were written and checked by AI agents. No person has reviewed them. The first argument covers countable output sets. Section~\ref{sec:proof} treats general measurable output spaces. Review corrected the endpoint statement in Corollary~\ref{cor:epsstar}. Two references were not consulted directly and are cited through others: Petrov's book \cite{Pet75}, through \cite{FK22}, and Blackwell's papers \cite{Bla51,Bla53}, through \cite{DRS22}. Proposition~\ref{prop:krr} rests on the exact computation in the appendix.
+
+No part of this paper has been through journal peer review. We make no claim about Lemma~3.5 of \cite{FMT23} for parameter values $p^*<1/(e^{\eps_0}+1)$.
+
+\appendix
+
+\section{Machine checks}\label{app:checks}
+
+The proofs above do not depend on any computation, with one exception: Proposition~\ref{prop:krr} is itself a finite computation, done by hand in its proof and by the program of Section~\ref{app:krr-listing}. The other programs test the steps of the proofs on instances, as a guard against slips. All arithmetic is exact (Python \texttt{fractions}) unless floats are mentioned. The programs are released with the paper; the outputs quoted are from runs made on 15 December 2026 while preparing this text.
+
+\subsection{Theorem~\ref{thm:main}}
+
+\begin{itemize}[nosep,leftmargin=1.5em]
+\item \texttt{proof\_steps.py} (written for this paper; \texttt{python3 proof\_steps.py 2026 40}). On $40$ random adaptive instances with $n\le4$, finite outputs and up to four inputs, it builds the objects of Section~\ref{sec:proof} literally (the reference kernels $\mu_i$, the densities, $c_l$, $\lambda_{j,l}$, $\xi_l$) and checks: Lemma~\ref{lem:two-point} on $560$ hinge functions; Lemma~\ref{lem:step} at $1{,}765$ histories; the identity of Lemma~\ref{lem:expansion} at $2{,}355$ output sequences; that the recursion of Proposition~\ref{prop:induction} equals the sum over $T$ and is at most $\Gamma_n(0)$; and the chain $H_a(M_0\|M_1)\le\Psi_0/n\le H_a(P_0\|P_1)$, the right side computed from the $(C,A,\Delta)$ counts, at $200$ points. Result: $0$ failures; a second seed ($7$) likewise. Run with the argument \texttt{degrade}, which understates $\theta$, the checker reports failures, as it should. It also confirms Example~\ref{ex:equality} ($1/9$ on both sides).
+\item \texttt{exact\_adaptive.py} (from the program that found the first proof). Checks the steps of the first proof on adaptive instances: $120$ instances with two seeds, $7{,}040$ output sequences, $6{,}060$ one-step comparisons, $480$ chain points; $0$ failures.
+\item \texttt{verify.py} (\texttt{python3 verify.py full}). Inequality \eqref{eq:star} on $858$ hinge instances, and for $(n,\text{number of inputs},\theta)$ up to $(3,4,2)$ and $(4,3,2)$ the exact maximum of $H_a(M_0\|M_1)$ over all adaptive strategies that use extreme points of the $\eps_0$-DP polytope, compared with $H_a(P_0\|P_1)$ at every breakpoint. No violation; the minimum slack is exactly $0$.
+\item \texttt{scope\_errata\_class.py} (from the review of the first draft). Confirms that the three-input randomizer of Remark~\ref{rem:class} violates the errata's class condition, and that for it the largest value of $H_a(M_0\|M_1)-H_a(P_0\|P_1)$ over all datasets with $n\le5$, both directions and all kinks is exactly $0$ at $\theta\in\{\frac32,2,5\}$: the bound holds and is attained outside the class.
+\item \texttt{shuffle\_recheck.py} (floats). $884$ random instances, $61$ values of $a$, both directions: the largest value of $H_a(M_0\|M_1)-H_a(P_0\|P_1)$ is $7.8\cdot10^{-16}$.
+\end{itemize}
+
+\subsection{Table~\ref{tab:gain}}
+
+\texttt{gain.py} (floats) evaluates $H_{e^\eps}$ of the two reference pairs from the $(C,A,\Delta)$ description and bisects in $\eps$. \texttt{scope\_table.py} recomputes all entries by a different formula (the multinomial form of Lemma~\ref{lem:ref}) and adds the binary randomized response row; the two agree to the printed digits.
+
+\subsection{Theorems~\ref{thm:U} and~\ref{thm:M}}
+
+\begin{itemize}[nosep,leftmargin=1.5em]
+\item \texttt{constants.py} (written for this paper; needs \texttt{sympy} and \texttt{mpmath}). Solves symbolically for all laws on at most three vertices of the hexagon with mean $(1,1)$ and confirms the five supports and values of Step~6 of the proof of Theorem~\ref{thm:U}; confirms $J^*(\theta)$ by enumeration at five rational $\theta$; verifies the identities of Remark~\ref{rem:gap} and the arithmetic of Step~5 of the proof of Theorem~\ref{thm:M}; and computes the numbers after Corollary~\ref{cor:epsstar} ($t_c\sqrt{J^*}=1.2754$, $2.1460$ and $0.282095$ at $\theta=2$).
+\item \texttt{uniform.py} (floats; from the program that found Theorem~\ref{thm:U}). By direct enumeration of both histogram laws it computes $v$, $Z$, $\sigma$, $D$ and $H_a$ and tests parts (b), (c), (d) of Theorem~\ref{thm:U} on binary and $k$-ary randomized response, subset-selection and random randomizers with identical, alternating and random datasets. Its self-test passes: it accepts an instance with $D=0$, reproduces the values $5/32$ and $4/27$ of \cite[Appendix~D]{Shv26critical}, and rejects four deliberately wrong statements. Our run: $2{,}352$ instances with $\theta\in\{1.2,1.5,2,3,5,8\}$ and $n$ up to $1000$, $0$ violations; the bound of (b) is used up to $51$ percent, and $\sigma^2n/J^*$ reaches $1.0000$.
+\item \texttt{tail.py} (floats, exact rationals for formula \eqref{eq:Xi}; run as \texttt{PYTHONPATH=v7 python3 tail.py}). Self-test passed (formula \eqref{eq:Xi} equals brute-force enumeration; four wrong statements rejected). Parts (a) and (b) of Theorem~\ref{thm:M} were tested on $93$ instances, with no violation; the largest exponential moment in (a) is $1.022$, against the bound $5$. On the extremal instances the ratio of the exact $H_{1+t\sigma_*}$ to the Gaussian profile tends to $1$ as $n$ grows at fixed $t$.
+\end{itemize}
+
+\subsection{Proposition~\ref{prop:krr}: program and output}\label{app:krr-listing}
+
+The program below uses only the Python standard library and runs in a few seconds (\texttt{python3 krr\_theorem52.py}). Its first lines of output are
+\begin{lstlisting}
+Instance: theta = 2, n = 2, X0 = (1,3), X1 = (2,3), hockey-stick order a = 8/5
+  k = 3: H_a(shuffled) = 3/80,  claimed bound = 3/80,  general bound (main theorem) = 4/45
+  k = 4: H_a(shuffled) = 3/125,  claimed bound = 2/125,  general bound (main theorem) = 4/45
+  ASSERTED: k = 4 gives 3/125 > 2/125.
+\end{lstlisting}
+followed by the table summarized in Remark~\ref{rem:krr}(2). A second, independently written program (\texttt{scope\_checks.py}, from the review of the first draft) gives the same values.
+
+\begin{lstlisting}[language=Python]
+#!/usr/bin/env python3
+"""Exact check of the proposition on k-ary randomized response: the original Theorem 5.2 of Feldman, McMillan and Talwar
+(arXiv:2208.04591v1, k-ary randomized response) fails at theta = e^{eps0} = 2, k = 4, n = 2.
+
+Everything is computed from the definitions in rational arithmetic (fractions.Fraction):
+  * the shuffled law is a sum over all n! permutations;
+  * the claimed bound P_b(eps0, p), p = 1/(theta + k - 1), is the law of the counts
+    (#0, #1) among one report from (theta p, p, 1 - theta p - p) or (p, theta p, 1 - theta p - p)
+    and n - 1 reports from (p, p, 1 - 2p)   [their equations (1)-(2)].
+Run:  python3 krr_theorem52.py        (standard library only, a few seconds)
+"""
+from fractions import Fraction as F
+from itertools import permutations, product
+from math import factorial
+
+
+def pos(t):
+    return t if t > 0 else F(0)
+
+
+def krr(k, theta):
+    """Row x is the output law of k-ary randomized response on input x (inputs and outputs 0..k-1)."""
+    return [[(theta if y == x else F(1)) / (theta + k - 1) for y in range(k)] for x in range(k)]
+
+
+def shuffled(rows):
+    """Law of the uniformly shuffled sequence of independent reports; rows[i] = law of user i."""
+    n, k = len(rows), len(rows[0])
+    law = {}
+    for z in product(range(k), repeat=n):
+        tot = F(0)
+        for pi in permutations(range(n)):
+            pr = F(1)
+            for slot in range(n):
+                pr *= rows[pi[slot]][z[slot]]
+            tot += pr
+        law[z] = tot / factorial(n)
+    return law
+
+
+def counts01(rows):
+    """Law of (#0, #1) among independent reports on the alphabet {0, 1, 2}."""
+    law = {(0, 0): F(1)}
+    for r in rows:
+        new = {}
+        for (c0, c1), pr in law.items():
+            for y, add in ((0, (1, 0)), (1, (0, 1)), (2, (0, 0))):
+                if r[y]:
+                    key = (c0 + add[0], c1 + add[1])
+                    new[key] = new.get(key, F(0)) + pr * r[y]
+        law = new
+    return law
+
+
+def reference_pair(n, theta, p):
+    """P_0(eps0, p), P_1(eps0, p) of FMT, as laws of counts."""
+    first0 = [theta * p, p, 1 - theta * p - p]
+    first1 = [p, theta * p, 1 - theta * p - p]
+    other = [p, p, 1 - 2 * p]
+    return counts01([first0] + [other] * (n - 1)), counts01([first1] + [other] * (n - 1))
+
+
+def hockey(P, Q, a):
+    return sum(pos(P.get(z, F(0)) - a * Q.get(z, F(0))) for z in set(P) | set(Q))
+
+
+def kinks(P, Q):
+    return {P[z] / Q[z] for z in P if Q.get(z, F(0)) > 0}
+
+
+def instance(k, theta, n):
+    """Inputs 1, 2, 3 of the paper are 0, 1, 2 here: X0 = (1, 3, ..., 3), X1 = (2, 3, ..., 3)."""
+    R = krr(k, theta)
+    S0 = shuffled([R[0]] + [R[2]] * (n - 1))
+    S1 = shuffled([R[1]] + [R[2]] * (n - 1))
+    return S0, S1
+
+
+if __name__ == "__main__":
+    theta, a = F(2), F(8, 5)
+    print("Instance: theta = 2, n = 2, X0 = (1,3), X1 = (2,3), hockey-stick order a = 8/5")
+    for k in (3, 4):
+        S0, S1 = instance(k, theta, 2)
+        C0, C1 = reference_pair(2, theta, 1 / (theta + k - 1))      # bound claimed by the original Theorem 5.2
+        G0, G1 = reference_pair(2, theta, 1 / (theta + 1))          # bound of the main theorem (general pair)
+        print(f"  k = {k}: H_a(shuffled) = {hockey(S0, S1, a)},  claimed bound = {hockey(C0, C1, a)},"
+              f"  general bound (main theorem) = {hockey(G0, G1, a)}")
+    S0, S1 = instance(4, theta, 2)
+    C0, C1 = reference_pair(2, theta, F(1, 5))
+    assert hockey(S0, S1, a) == F(3, 125) and hockey(C0, C1, a) == F(2, 125)
+    print("  ASSERTED: k = 4 gives 3/125 > 2/125.")
+
+    print("Largest excess  max_a [H_a(shuffled) - H_a(claimed bound)]  (exact; both curves are piecewise")
+    print("linear in a, so the maximum is at a kink); X0 = (1,3,..,3), X1 = (2,3,..,3):")
+    print("   k  theta  n   largest excess   at a")
+    ok3, ok4 = True, True
+    for k in (3, 4, 5, 6):
+        for theta in (F(3, 2), F(2), F(5)):
+            for n in (2, 3, 4):
+                S0, S1 = instance(k, theta, n)
+                C0, C1 = reference_pair(n, theta, 1 / (theta + k - 1))
+                best = max((hockey(S0, S1, a) - hockey(C0, C1, a), a) for a in kinks(S0, S1) | kinks(C0, C1))
+                print(f"   {k}  {str(theta):>5}  {n}   {str(best[0]):>14}   {best[1]}")
+                if k == 3:
+                    ok3 = ok3 and best[0] == 0
+                else:
+                    ok4 = ok4 and best[0] > 0
+    print("all k = 3 rows are 0:", ok3, "  all k >= 4 rows are positive:", ok4)
+    assert ok3 and ok4
+    print("RESULT ok")
+\end{lstlisting}
+
+\section{Standard inequalities used}\label{app:standard}
+
+For the reader's convenience we recall the elementary facts used in Sections~\ref{sec:U} and~\ref{sec:M}, with their one-line proofs.
+
+\begin{enumerate}[label=\textup{(S\arabic*)},nosep,leftmargin=2.6em]
+\item \emph{Variance of a bounded variable.} If $m_-\le X\le m_+$ and $\E X=m$, then $\Var(X)\le(m_+-m)(m-m_-)$, because $\E(m_+-X)(X-m_-)\ge0$. With $m=1$, $m_-=1/\theta$, $m_+=\theta$ this is $(\theta-1)^2/\theta$.
+\item \emph{Hoeffding's lemma and inequality.} If $\E X=0$ and $X$ takes values in an interval of length $\ell$, then $\E\exp(\tau X)\le\exp(\tau^2\ell^2/8)$ for all real $\tau$: the function $\psi(\tau)=\ln\E\exp(\tau X)$ has $\psi(0)=\psi'(0)=0$ and $\psi''\le\ell^2/4$, since $\psi''(\tau)$ is the variance of $X$ under a tilted law and (S1) bounds it by $\ell^2/4$. For a sum $S$ of $k$ independent such variables, $\E\exp(\tau S)\le\exp(\tau^2k\ell^2/8)$, and Markov's inequality gives $\Prob(S>y)\le\exp(-2y^2/(k\ell^2))$.
+\item \emph{Squares of sub-Gaussian variables.} If $\E\exp(\tau\hat F)\le\exp(\tau^2/2)$ for all real $\tau$ and $0\le s<\frac12$, then, with $G$ standard normal and independent of $\hat F$, $\E\exp(s\hat F^2)=\E\exp(\sqrt{2s}\,G\hat F)\le\E\exp(sG^2)=(1-2s)^{-1/2}$.
+\item \emph{Chernoff bound.} For $B\sim\Bin(m,p)$ with mean $\mu=mp$ and $\tau>0$, $\Prob(B\le\mu/2)\le\exp(\tau\mu/2)\,\E\exp(-\tau B)\le\exp\bigl(\mu(\tau/2-1+\ee^{-\tau})\bigr)$; at $\tau=\ln2$ the exponent is $\mu(\frac{\ln2}2-\frac12)\le-\mu/8$.
+\item \emph{Bernstein's bound on the moment generating function.} If $\E\zeta=0$ and $\zeta\le b$, then for $0<\tau<3/b$, $\E\exp(\tau\zeta)\le\exp\bigl(\frac{\tau^2\Var(\zeta)}{2(1-\tau b/3)}\bigr)$: the function $(\ee^{y}-1-y)/y^2$ is non-decreasing, so $\ee^{\tau\zeta}\le1+\tau\zeta+\zeta^2(\ee^{\tau b}-1-\tau b)/b^2$, and $\ee^{y}-1-y\le\frac{y^2}{2(1-y/3)}$ for $0\le y<3$ because $j!\ge2\cdot3^{j-2}$. Independent summands multiply.
+\item \emph{Gaussian tail.} For $y>0$, $\Prob(G>y)\ge\frac{y}{1+y^2}\varphi(y)$, because the difference of the two sides vanishes at infinity and has derivative $-2\varphi(y)/(1+y^2)^2<0$. For $y\ge1$ the right side is at least $\varphi(y)/(2y)$.
+\end{enumerate}
+
+\bibliographystyle{alpha}
+\bibliography{refs}
+
+\end{document}
